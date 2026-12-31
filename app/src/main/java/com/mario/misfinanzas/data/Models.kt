@@ -17,6 +17,8 @@ data class Account(
     val type: String,
     val initialBalance: Double = 0.0,
     val color: Long = 0xFF0F766E,
+    val section: String = "Bancos",
+    val archived: Boolean = false,
 )
 
 data class Category(
@@ -101,9 +103,15 @@ data class AppData(
 )
 
 fun defaultAccounts(): List<Account> = listOf(
-    Account(1L, "Efectivo", "Efectivo", 0.0, 0xFF16A34A),
-    Account(2L, "Banco", "Banco", 0.0, 0xFF2563EB),
+    Account(1L, "Efectivo", "Efectivo", 0.0, 0xFF16A34A, "Efectivo"),
+    Account(2L, "Banco", "Banco", 0.0, 0xFF2563EB, "Bancos"),
 )
+
+fun defaultAccountSection(type: String): String = when (type) {
+    "Efectivo" -> "Efectivo"
+    "Inversión" -> "Inversiones"
+    else -> "Bancos"
+}
 
 fun defaultCategories(): List<Category> = listOf(
     Category(1L, "Comida", TxType.EXPENSE, "🍽️", 0xFFEF4444),
@@ -288,6 +296,9 @@ data class InvTotals(
     val intereses: Double,
     val totalGanado: Double,
     val fifoCost: Double,
+    val impuestosDividendos: Double = 0.0,
+    val impuestosIntereses: Double = 0.0,
+    val comisionesCv: Double = 0.0,
 )
 
 private const val SHARE_EPS = 0.000001
@@ -347,6 +358,9 @@ fun investmentTotals(data: AppData): InvTotals {
     val intereses = data.interests.sumOf { it.net() }
     val cost = summaries.sumOf { it.fifoCost }
     val ganancias = ventas - cost
+    val impuestosDividendos = data.dividends.sumOf { it.taxes }
+    val impuestosIntereses = data.interests.sumOf { it.taxes }
+    val comisionesCv = data.buys.sumOf { it.taxes } + data.sells.sumOf { it.taxes }
     return InvTotals(
         compras = compras,
         ventas = ventas,
@@ -355,6 +369,9 @@ fun investmentTotals(data: AppData): InvTotals {
         intereses = intereses,
         totalGanado = ganancias + dividendos + intereses,
         fifoCost = cost,
+        impuestosDividendos = impuestosDividendos,
+        impuestosIntereses = impuestosIntereses,
+        comisionesCv = comisionesCv,
     )
 }
 
