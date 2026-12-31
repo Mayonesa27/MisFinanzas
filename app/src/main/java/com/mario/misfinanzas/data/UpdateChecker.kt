@@ -51,7 +51,8 @@ object UpdateChecker {
             for (i in 0 until assets.length()) {
                 val a = assets.getJSONObject(i)
                 if (a.optString("name").endsWith(".apk", ignoreCase = true)) {
-                    apkUrl = a.optString("browser_download_url")
+                    // Use the API asset URL: browser_download_url does not work for private repos.
+                    apkUrl = a.optString("url").ifBlank { a.optString("browser_download_url") }
                     break
                 }
             }
@@ -70,28 +71,55 @@ object UpdateChecker {
         runCatching {
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
             val file = File(dir, "MisFinanzas-update.apk")
-            val conn = URL(url).openConnection() as HttpURLConnection
-            conn.setRequestProperty("Accept", "application/octet-stream")
-            if (token.isNotBlank()) conn.setRequestProperty("Authorization", "Bearer $token")
-            conn.connectTimeout = 30000
-            conn.readTimeout = 60000
-            val total = conn.contentLength
-            conn.inputStream.use { input ->
-                FileOutputStream(file).use { out ->
-                    val buf = ByteArray(8192)
-                    var read = 0
-                    var n: Int
-                    while (true) {
-                        n = input.read(buf)
-                        if (n == -1) break
-                        out.write(buf, 0, n)
-                        read += n
-                        if (total > 0) onProgress((read * 100) / total)
+            var currentUrl = url
+            var conn: HttpURLConnection? = null
+            var redirects = 0
+            while (redirects < 5) {
+                conn?.disconnect()
+                val c = URL(currentUrl).openConnection() as HttpURLConnection
+                c.instanceFollowRedirects = false
+                c.requestMethod = "GET"
+                c.setRequestProperty("Accept", "application/octet-stream")
+                // Only send the token to the GitHub API; the redirect target is a signed URL.
+                if (token.isNotBlank() && currentUrl.contains("api.github.com")) {
+                    c.setRequestProperty("Authorization", "Bearer $token")
+                }
+                c.connectTimeout = 30000
+                c.readTimeout = 60000
+                val code = c.responseCode
+                if (code in 300..399) {
+                    val loc = c.getHeaderField("Location")
+                    c.disconnect()
+                    if (loc.isNullOrBlank()) return@runCatching null
+                    currentUrl = loc
+                    redirects++
+                    continue
+                }
+                if (code !in 200..299) {
+                    c.disconnect()
+                    return@runCatching null
+                }
+                val total = c.contentLength
+                c.inputStream.use { input ->
+                    FileOutputStream(file).use { out ->
+                        val buf = ByteArray(8192)
+                        var read = 0
+                        var n: Int
+                        while (true) {
+                            n = input.read(buf)
+                            if (n == -1) break
+                            out.write(buf, 0, n)
+                            read += n
+                            if (total > 0) onProgress((read * 100) / total)
+                        }
                     }
                 }
+                c.disconnect()
+                return@runCatching file
             }
-            file
-        }.getOrNull()
+            conn?.disconnect()
+            null
+        }.getOrNull() ?: run { null }
     }
 
     fun canInstall(context: Context): Boolean =
