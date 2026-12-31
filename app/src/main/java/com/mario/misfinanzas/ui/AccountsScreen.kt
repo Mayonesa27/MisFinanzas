@@ -341,8 +341,9 @@ private fun AccountDialog(existing: Account?, onDismiss: () -> Unit) {
                     selected = type,
                     itemLabel = { "${accountEmoji(it)} $it" },
                     onSelect = { t ->
+                        val oldType = type
                         type = t
-                        if (section == defaultAccountSection(type) || existing == null) {
+                        if (existing == null || section == defaultAccountSection(oldType)) {
                             section = defaultAccountSection(t)
                         }
                     },
