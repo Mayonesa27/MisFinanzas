@@ -457,11 +457,15 @@ fun SettingsScreen(onBack: () -> Unit) {
                         )
                         downloading = false
                         if (file != null) {
-                            if (UpdateChecker.canInstall(context)) {
-                                UpdateChecker.install(context, file)
-                            } else {
-                                UpdateChecker.openInstallSettings(context)
-                                updateStatus = "Permite instalar apps desde esta app y vuelve a intentarlo."
+                            try {
+                                if (UpdateChecker.canInstall(context)) {
+                                    UpdateChecker.install(context, file)
+                                } else {
+                                    UpdateChecker.openInstallSettings(context)
+                                    updateStatus = "Permite instalar apps desde esta app y vuelve a intentarlo."
+                                }
+                            } catch (e: Exception) {
+                                updateStatus = "Error al instalar: ${e.message ?: "desconocido"}"
                             }
                         } else {
                             updateStatus = "No se pudo descargar la actualización."
@@ -480,7 +484,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             Text("Acerca de", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(4.dp))
             Text(
-                text = "Mis Finanzas 1.8.0 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
+                text = "Mis Finanzas 1.8.1 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

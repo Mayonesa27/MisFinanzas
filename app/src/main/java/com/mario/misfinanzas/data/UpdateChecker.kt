@@ -110,7 +110,7 @@ object UpdateChecker {
                             if (n == -1) break
                             out.write(buf, 0, n)
                             read += n
-                            if (total > 0) onProgress((read * 100) / total)
+                            if (total > 0) withContext(Dispatchers.Main) { onProgress((read * 100) / total) }
                         }
                     }
                 }
