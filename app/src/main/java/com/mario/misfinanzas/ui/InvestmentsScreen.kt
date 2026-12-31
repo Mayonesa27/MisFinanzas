@@ -81,48 +81,23 @@ fun InvestmentsScreen(
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("Total dividendos", fmtMoney(totals.dividendos), IncomeGreen, Modifier.weight(1f))
-                StatTile("Impuestos dividendos", fmtMoney(totals.impuestosDividendos), ExpenseRed, Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("Total intereses", fmtMoney(totals.intereses), IncomeGreen, Modifier.weight(1f))
-                StatTile("Impuestos intereses", fmtMoney(totals.impuestosIntereses), ExpenseRed, Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile(
-                    "Ganancias por ventas",
+                    "Ganancias ventas",
                     fmtMoney(totals.ganancias),
                     if (totals.ganancias >= 0) IncomeGreen else ExpenseRed,
                     Modifier.weight(1f),
                 )
-                StatTile("Comisiones C/V", fmtMoney(totals.comisionesCv), ExpenseRed, Modifier.weight(1f))
+                StatTile("Total dividendos", fmtMoney(totals.dividendos), IncomeGreen, Modifier.weight(1f))
             }
-            Spacer(Modifier.height(12.dp))
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = "TOTAL GANADO",
-                        fontSize = 11.sp,
-                        letterSpacing = 1.sp,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = fmtMoney(totals.totalGanado),
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (totals.totalGanado >= 0) IncomeGreen else ExpenseRed,
-                    )
-                }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatTile("Total intereses", fmtMoney(totals.intereses), IncomeGreen, Modifier.weight(1f))
+                StatTile(
+                    "Total ganado",
+                    fmtMoney(totals.totalGanado),
+                    if (totals.totalGanado >= 0) IncomeGreen else ExpenseRed,
+                    Modifier.weight(1f),
+                )
             }
             Spacer(Modifier.height(8.dp))
             Text(
