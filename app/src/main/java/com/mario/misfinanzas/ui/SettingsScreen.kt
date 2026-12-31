@@ -1,0 +1,857 @@
+package com.mario.misfinanzas.ui
+
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Password
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.mario.misfinanzas.data.*
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+@Composable
+fun SettingsScreen(onBack: () -> Unit) {
+    val data = Repo.data
+    val context = LocalContext.current
+
+    var categoryDialog by remember { mutableStateOf(false) }
+    var editingCategory by remember { mutableStateOf<Category?>(null) }
+    var budgetDialog by remember { mutableStateOf(false) }
+    var editingBudget by remember { mutableStateOf<Budget?>(null) }
+    var confirmReset by remember { mutableStateOf(false) }
+    var pinDialog by remember { mutableStateOf<PinDialogMode?>(null) }
+    val bioAvailable = remember { biometricAvailable(context) }
+    val scope = rememberCoroutineScope()
+    var tokenInput by remember { mutableStateOf(AppSettings.githubToken) }
+    var updateStatus by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    var downloading by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf(0) }
+    var pendingUpdate by remember { mutableStateOf<UpdateChecker.UpdateInfo?>(null) }
+
+    fun enableBiometric() {
+        if (!biometricAvailable(context)) {
+            Toast.makeText(context, "Configura una huella en el teléfono primero", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val act = context.findActivity() ?: return
+        showBiometricPrompt(act, onSuccess = {
+            AppSettings.setBiometricEnabled(true)
+            Toast.makeText(context, "Huella activada", Toast.LENGTH_SHORT).show()
+        })
+    }
+
+    fun toggleBiometric() {
+        if (AppSettings.biometric) AppSettings.setBiometricEnabled(false) else enableBiometric()
+    }
+
+    val exportJsonLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        AppLock.hold = false
+        if (uri != null) {
+            val ok = runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(Repo.exportJson().toByteArray(Charsets.UTF_8))
+                }
+            }.isSuccess
+            Toast.makeText(
+                context,
+                if (ok) "Copia exportada" else "No se pudo exportar la copia",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
+    val importJsonLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        AppLock.hold = false
+        if (uri != null) {
+            val text = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+            }.getOrNull()
+            val ok = text != null && Repo.importJson(text)
+            Toast.makeText(
+                context,
+                if (ok) "Copia importada" else "El archivo no es una copia válida",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
+    val exportCsvLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        AppLock.hold = false
+        if (uri != null) {
+            val ok = runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(Repo.data.transactionsCsv().toByteArray(Charsets.UTF_8))
+                }
+            }.isSuccess
+            Toast.makeText(
+                context,
+                if (ok) "CSV exportado" else "No se pudo exportar el CSV",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp, bottom = 48.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        DetailHeader(title = "Ajustes", onBack = onBack)
+
+        // Apariencia
+        SurfaceCard {
+            Text("Apariencia", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.size(8.dp))
+            PillSelector(
+                options = ThemeMode.entries.map { it.label },
+                selectedIndex = ThemeMode.entries.indexOf(AppSettings.themeMode),
+                onSelect = { AppSettings.setTheme(ThemeMode.entries[it]) },
+            )
+        }
+
+        // Seguridad
+        SurfaceCard {
+            Text("Seguridad", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(
+                text = if (AppSettings.hasPin) {
+                    "La app pide tu PIN al abrirla o al volver a ella."
+                } else {
+                    "Protege la app con un PIN de 4 a 6 dígitos y, si quieres, con tu huella."
+                },
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+            if (!AppSettings.hasPin) {
+                BackupRow(
+                    icon = Icons.Default.Lock,
+                    title = "Activar bloqueo con PIN",
+                    subtitle = "Se pedirá al abrir la app",
+                    onClick = { pinDialog = PinDialogMode.CREATE },
+                )
+            } else {
+                BackupRow(
+                    icon = Icons.Default.Password,
+                    title = "Cambiar PIN",
+                    subtitle = "Pide el PIN actual y luego el nuevo",
+                    onClick = { pinDialog = PinDialogMode.CHANGE },
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                BackupRow(
+                    icon = Icons.Default.Fingerprint,
+                    title = "Usar huella",
+                    subtitle = when {
+                        AppSettings.biometric -> "Activada: puedes desbloquear con la huella"
+                        !bioAvailable -> "No hay huella configurada en este teléfono"
+                        else -> "Desbloquea con la huella además del PIN"
+                    },
+                    onClick = { toggleBiometric() },
+                    trailing = if (bioAvailable) {
+                        {
+                            Switch(
+                                checked = AppSettings.biometric,
+                                onCheckedChange = { toggleBiometric() },
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                BackupRow(
+                    icon = Icons.Default.LockOpen,
+                    title = "Quitar bloqueo",
+                    subtitle = "La app dejará de pedir PIN y huella",
+                    danger = true,
+                    onClick = { pinDialog = PinDialogMode.REMOVE },
+                )
+            }
+        }
+
+        // Categorías
+        SurfaceCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Categorías", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                TextButton(onClick = { editingCategory = null; categoryDialog = true }) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.size(4.dp))
+                    Text("Añadir", fontWeight = FontWeight.SemiBold)
+                }
+            }
+            listOf(TxType.EXPENSE to "Gastos", TxType.INCOME to "Ingresos").forEach { (type, title) ->
+                Text(
+                    text = title.uppercase(),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+                )
+                data.categories.filter { it.type == type }.forEach { category ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { editingCategory = category; categoryDialog = true }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(Color(category.color).copy(alpha = 0.15f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(category.emoji, fontSize = 15.sp)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Text(category.name, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Icon(
+                            Icons.Default.Edit,
+                            contentDescription = "Editar categoría",
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Presupuestos
+        SurfaceCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Presupuestos mensuales", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                TextButton(onClick = { editingBudget = null; budgetDialog = true }) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.size(4.dp))
+                    Text("Añadir", fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Text(
+                text = "Se aplican a todos los meses. Puedes crear uno total y otros por categoría.",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (data.budgets.isEmpty()) {
+                Text(
+                    text = "Sin presupuestos todavía.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            } else {
+                data.budgets
+                    .sortedWith(compareBy({ it.categoryId != null }, { it.categoryId ?: 0L }))
+                    .forEach { budget ->
+                        val category = data.categories.find { it.id == budget.categoryId }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { editingBudget = budget; budgetDialog = true }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = if (category != null) "${category.emoji} " else "Σ ",
+                                fontSize = 15.sp,
+                            )
+                            Text(
+                                text = category?.name ?: "Total mensual",
+                                fontSize = 13.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(fmtMoney(budget.amount), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                Icons.Default.Edit,
+                                contentDescription = "Editar presupuesto",
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+            }
+        }
+
+        // Copia de seguridad
+        SurfaceCard {
+            Text("Copia de seguridad", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(
+                text = "Todo se guarda en este teléfono. Exporta una copia para no perderlo.",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+            BackupRow(
+                icon = Icons.Default.FileDownload,
+                title = "Exportar copia (.json)",
+                subtitle = "Incluye gastos, cuentas, presupuestos y cartera",
+                onClick = { AppLock.hold = true; exportJsonLauncher.launch("mis_finanzas_${LocalDate.now()}.json") },
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            BackupRow(
+                icon = Icons.Default.FileUpload,
+                title = "Importar copia (.json)",
+                subtitle = "Sustituye los datos actuales por los de la copia",
+                onClick = { AppLock.hold = true; importJsonLauncher.launch(arrayOf("*/*")) },
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            BackupRow(
+                icon = Icons.Default.FileDownload,
+                title = "Exportar movimientos (.csv)",
+                subtitle = "Para abrir en Excel",
+                onClick = { AppLock.hold = true; exportCsvLauncher.launch("movimientos_${LocalDate.now()}.csv") },
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            BackupRow(
+                icon = Icons.Default.Restore,
+                title = "Borrar todos los datos",
+                subtitle = "Deja la app como el primer día",
+                danger = true,
+                onClick = { confirmReset = true },
+            )
+        }
+
+        // Actualizaciones
+        SurfaceCard {
+            Text("Actualizaciones", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(
+                text = "Comprueba si hay una versión nueva en el repositorio privado de GitHub.",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            OutlinedTextField(
+                value = tokenInput,
+                onValueChange = { tokenInput = it },
+                label = { Text("Token de GitHub (para repo privado)") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.size(6.dp))
+            TextButton(onClick = { AppSettings.saveGithubToken(tokenInput) }) {
+                Text("Guardar token", fontWeight = FontWeight.SemiBold)
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            BackupRow(
+                icon = Icons.Default.Search,
+                title = if (checking) "Comprobando..." else "Buscar actualizaciones",
+                subtitle = "Compara la versión instalada con la última del repo",
+                onClick = {
+                    if (checking || downloading) return@BackupRow
+                    AppSettings.saveGithubToken(tokenInput)
+                    scope.launch {
+                        checking = true
+                        updateStatus = null
+                        pendingUpdate = null
+                        val result = UpdateChecker.check(context, AppSettings.githubToken)
+                        checking = false
+                        result.onSuccess { info ->
+                            if (info == null) updateStatus = "Ya tienes la última versión."
+                            else {
+                                pendingUpdate = info
+                                updateStatus = "Nueva versión disponible: ${info.versionName}"
+                            }
+                        }.onFailure { e ->
+                            updateStatus = "Error: ${e.message ?: "desconocido"}"
+                        }
+                    }
+                },
+            )
+            if (checking) {
+                Spacer(Modifier.size(8.dp))
+                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+            }
+            if (updateStatus != null) {
+                Text(
+                    text = updateStatus!!,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            pendingUpdate?.let { info ->
+                Spacer(Modifier.size(8.dp))
+                Text(
+                    text = info.changelog.take(400),
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.size(8.dp))
+                TextButton(onClick = {
+                    if (downloading) return@TextButton
+                    scope.launch {
+                        downloading = true
+                        progress = 0
+                        val file = UpdateChecker.download(
+                            context = context,
+                            url = info.downloadUrl,
+                            token = AppSettings.githubToken,
+                            onProgress = { progress = it },
+                        )
+                        downloading = false
+                        if (file != null) {
+                            if (UpdateChecker.canInstall(context)) {
+                                UpdateChecker.install(context, file)
+                            } else {
+                                UpdateChecker.openInstallSettings(context)
+                                updateStatus = "Permite instalar apps desde esta app y vuelve a intentarlo."
+                            }
+                        } else {
+                            updateStatus = "No se pudo descargar la actualización."
+                        }
+                    }
+                }) {
+                    Text(
+                        text = if (downloading) "Descargando... $progress%" else "Descargar e instalar",
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+
+        SurfaceCard {
+            Text("Acerca de", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.size(4.dp))
+            Text(
+                text = "Mis Finanzas 1.3 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+
+    if (categoryDialog) {
+        CategoryDialog(existing = editingCategory, onDismiss = { categoryDialog = false })
+    }
+    if (budgetDialog) {
+        BudgetDialog(existing = editingBudget, onDismiss = { budgetDialog = false })
+    }
+    if (confirmReset) {
+        ConfirmDialog(
+            title = "Borrar todos los datos",
+            text = "Se borrarán todos los movimientos, cuentas, presupuestos y la cartera. No se puede deshacer.",
+            confirmLabel = "Borrar todo",
+            onConfirm = {
+                confirmReset = false
+                Repo.reset()
+                Toast.makeText(context, "Datos borrados", Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { confirmReset = false },
+        )
+    }
+    pinDialog?.let { mode ->
+        PinDialog(mode = mode, onDismiss = { pinDialog = null })
+    }
+}
+
+private enum class PinDialogMode { CREATE, CHANGE, REMOVE }
+
+@Composable
+private fun PinDialog(mode: PinDialogMode, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var current by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var repeat by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun digits(value: String) = value.filter { it.isDigit() }.take(6)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = when (mode) {
+                    PinDialogMode.CREATE -> "Activar bloqueo con PIN"
+                    PinDialogMode.CHANGE -> "Cambiar PIN"
+                    PinDialogMode.REMOVE -> "Quitar bloqueo"
+                },
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (mode == PinDialogMode.CHANGE || mode == PinDialogMode.REMOVE) {
+                    PinField("PIN actual", current) { current = digits(it); error = null }
+                }
+                if (mode != PinDialogMode.REMOVE) {
+                    PinField("Nuevo PIN (4 a 6 dígitos)", newPin) { newPin = digits(it); error = null }
+                    PinField("Repite el nuevo PIN", repeat) { repeat = digits(it); error = null }
+                }
+                if (error != null) {
+                    Text(error!!, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (mode != PinDialogMode.CREATE && !AppSettings.checkPin(current)) {
+                    error = "El PIN actual no es correcto."
+                } else if (mode == PinDialogMode.REMOVE) {
+                    AppSettings.clearPin()
+                    Toast.makeText(context, "Bloqueo desactivado", Toast.LENGTH_SHORT).show()
+                    onDismiss()
+                } else if (newPin.length !in 4..6) {
+                    error = "El PIN debe tener entre 4 y 6 dígitos."
+                } else if (newPin != repeat) {
+                    error = "Los dos PIN no coinciden."
+                } else {
+                    AppSettings.setPin(newPin)
+                    AppLock.unlocked = true
+                    Toast.makeText(
+                        context,
+                        if (mode == PinDialogMode.CREATE) "Bloqueo activado" else "PIN cambiado",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    onDismiss()
+                }
+            }) {
+                Text(
+                    text = if (mode == PinDialogMode.REMOVE) "Quitar" else "Guardar",
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (mode == PinDialogMode.REMOVE) ExpenseRed else Color.Unspecified,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        },
+    )
+}
+
+@Composable
+private fun PinField(label: String, value: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun BackupRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    danger: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { onClick() }
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (danger) ExpenseRed else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (danger) ExpenseRed else MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = subtitle,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (trailing != null) {
+            Spacer(Modifier.width(8.dp))
+            trailing()
+        }
+    }
+}
+
+@Composable
+private fun CategoryDialog(existing: Category?, onDismiss: () -> Unit) {
+    val data = Repo.data
+    var type by remember { mutableStateOf(existing?.type ?: TxType.EXPENSE) }
+    var name by remember { mutableStateOf(existing?.name ?: "") }
+    var emoji by remember { mutableStateOf(existing?.emoji ?: "🏷️") }
+    var color by remember { mutableStateOf(existing?.color ?: CategoryPalette.first()) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val inUse = existing != null && (
+        data.transactions.any { it.categoryId == existing.id } ||
+            data.budgets.any { it.categoryId == existing.id }
+        )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = if (existing == null) "Nueva categoría" else "Editar categoría",
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (existing == null) {
+                    PillSelector(
+                        options = listOf("Gasto", "Ingreso"),
+                        selectedIndex = if (type == TxType.EXPENSE) 0 else 1,
+                        onSelect = { type = if (it == 0) TxType.EXPENSE else TxType.INCOME },
+                    )
+                } else {
+                    Text(
+                        text = "Tipo: ${typeLabel(existing.type)}",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = emoji,
+                        onValueChange = { if (it.length <= 4) emoji = it },
+                        label = { Text("Emoji") },
+                        singleLine = true,
+                        modifier = Modifier.width(96.dp),
+                    )
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it; error = null },
+                        label = { Text("Nombre") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Text("Color", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CategoryPalette.forEach { option ->
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(Color(option))
+                                .clickable { color = option },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (color == option) {
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = "Color seleccionado",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                if (existing != null && inUse) {
+                    Text(
+                        text = "En uso: no se puede eliminar. Puedes cambiar el nombre, el emoji o el color.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (error != null) {
+                    Text(error!!, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (name.isBlank()) {
+                    error = "Escribe un nombre."
+                } else {
+                    Repo.upsertCategory(
+                        Category(
+                            id = existing?.id ?: 0L,
+                            name = name.trim(),
+                            type = existing?.type ?: type,
+                            emoji = emoji.ifBlank { "🏷️" },
+                            color = color,
+                        )
+                    )
+                    onDismiss()
+                }
+            }) {
+                Text("Guardar", fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            Row {
+                if (existing != null && !inUse) {
+                    TextButton(onClick = {
+                        Repo.deleteCategory(existing.id)
+                        onDismiss()
+                    }) {
+                        Text("Eliminar", color = ExpenseRed)
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text("Cancelar") }
+            }
+        },
+    )
+}
+
+private data class BudgetTarget(val categoryId: Long?, val label: String)
+
+@Composable
+private fun BudgetDialog(existing: Budget?, onDismiss: () -> Unit) {
+    val data = Repo.data
+    val targets = listOf(BudgetTarget(null, "Total (todos los gastos)")) +
+        data.categories
+            .filter { it.type == TxType.EXPENSE }
+            .sortedBy { it.name.lowercase() }
+            .map { BudgetTarget(it.id, "${it.emoji} ${it.name}") }
+
+    var targetId by remember { mutableStateOf(existing?.categoryId) }
+    var amount by remember { mutableStateOf(existing?.amount?.let { fmtInput(it) } ?: "") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val selectedTarget = targets.firstOrNull { it.categoryId == targetId } ?: targets.first()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = if (existing == null) "Nuevo presupuesto" else "Editar presupuesto",
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                DropdownField(
+                    label = "Categoría",
+                    items = targets,
+                    selected = selectedTarget,
+                    itemLabel = { it.label },
+                    onSelect = { targetId = it.categoryId },
+                )
+                OutlinedTextField(
+                    value = amount,
+                    onValueChange = { amount = it; error = null },
+                    label = { Text("Importe mensual (€)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (error != null) {
+                    Text(error!!, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val value = parseNum(amount)
+                if (value == null || value <= 0.0) {
+                    error = "Escribe un importe mayor que 0."
+                } else {
+                    Repo.upsertBudget(
+                        Budget(
+                            id = existing?.id ?: 0L,
+                            categoryId = selectedTarget.categoryId,
+                            amount = value,
+                        )
+                    )
+                    onDismiss()
+                }
+            }) {
+                Text("Guardar", fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            Row {
+                if (existing != null) {
+                    TextButton(onClick = {
+                        Repo.deleteBudget(existing.id)
+                        onDismiss()
+                    }) {
+                        Text("Eliminar", color = ExpenseRed)
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text("Cancelar") }
+            }
+        },
+    )
+}

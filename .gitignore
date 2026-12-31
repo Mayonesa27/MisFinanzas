@@ -1,0 +1,21 @@
+# Build outputs
+build/
+app/build/
+*/build/
+
+# Gradle
+.gradle/
+.kotlin/
+
+# Local config
+local.properties
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.DS_Store
+
+# Logs
+*.log
