@@ -93,7 +93,7 @@ private data class PendingBalanceChange(
 @Composable
 fun AccountsScreen(onEditTx: (Txn) -> Unit) {
     val data = Repo.data
-    var showDialog by remember { mutableStateOf(false) }
+    var editorOpen by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Account?>(null) }
     var showArchived by remember { mutableStateOf(false) }
     var pendingChange by remember { mutableStateOf<PendingBalanceChange?>(null) }
@@ -101,19 +101,49 @@ fun AccountsScreen(onEditTx: (Txn) -> Unit) {
 
     val selectedAccount = selectedAccountId?.let { id -> data.accounts.find { it.id == id } }
 
-    BackHandler(enabled = selectedAccount != null) { selectedAccountId = null }
+    BackHandler(enabled = editorOpen || selectedAccount != null || showArchived) {
+        when {
+            editorOpen -> { editorOpen = false; editing = null }
+            selectedAccount != null -> selectedAccountId = null
+            else -> showArchived = false
+        }
+    }
+
+    if (editorOpen) {
+        AccountEditorScreen(
+            existing = editing,
+            onDone = { editorOpen = false; editing = null },
+            onRequestBalanceChange = { account, oldBalance, newBalance ->
+                pendingChange = PendingBalanceChange(account, oldBalance, newBalance)
+            },
+        )
+        return
+    }
 
     if (selectedAccount != null) {
         AccountDetailScreen(
             account = selectedAccount,
             onBack = { selectedAccountId = null },
             onEditTx = onEditTx,
+            onEditAccount = { editing = it; editorOpen = true },
+        )
+        pendingChange?.let { change ->
+            BalanceChangeDialog(change = change, onDismiss = { pendingChange = null })
+        }
+        return
+    }
+
+    if (showArchived) {
+        ArchivedAccountsScreen(
+            accounts = data.accounts.filter { it.archived },
+            onBack = { showArchived = false },
+            onRestore = { Repo.setAccountArchived(it.id, false) },
+            onOpen = { selectedAccountId = it.id },
         )
         return
     }
 
     val visible = data.accounts.filter { !it.archived }
-    val archived = data.accounts.filter { it.archived }
 
     Column(
         modifier = Modifier
@@ -129,7 +159,7 @@ fun AccountsScreen(onEditTx: (Txn) -> Unit) {
                 IconButton(onClick = { showArchived = true }) {
                     Icon(Icons.Default.Archive, contentDescription = "Cuentas archivadas")
                 }
-                IconButton(onClick = { editing = null; showDialog = true }) {
+                IconButton(onClick = { editing = null; editorOpen = true }) {
                     Icon(Icons.Default.Add, contentDescription = "Nueva cuenta")
                 }
             },
@@ -182,31 +212,13 @@ fun AccountsScreen(onEditTx: (Txn) -> Unit) {
 
         SecondaryButton(
             text = "Añadir cuenta",
-            onClick = { editing = null; showDialog = true },
+            onClick = { editing = null; editorOpen = true },
             modifier = Modifier.fillMaxWidth(),
-        )
-    }
-
-    if (showDialog) {
-        AccountDialog(
-            existing = editing,
-            onDismiss = { showDialog = false },
-            onRequestBalanceChange = { account, oldBalance, newBalance ->
-                pendingChange = PendingBalanceChange(account, oldBalance, newBalance)
-            },
         )
     }
 
     pendingChange?.let { change ->
         BalanceChangeDialog(change = change, onDismiss = { pendingChange = null })
-    }
-
-    if (showArchived) {
-        ArchivedAccountsDialog(
-            accounts = archived,
-            onRestore = { Repo.setAccountArchived(it.id, false) },
-            onDismiss = { showArchived = false },
-        )
     }
 }
 
@@ -215,6 +227,7 @@ private fun AccountDetailScreen(
     account: Account,
     onBack: () -> Unit,
     onEditTx: (Txn) -> Unit,
+    onEditAccount: (Account) -> Unit,
 ) {
     val data = Repo.data
     var periodTypeName by rememberSaveable { mutableStateOf(PeriodType.MONTH.name) }
@@ -225,8 +238,6 @@ private fun AccountDetailScreen(
         periodAnchorStr = p.anchor.toString()
     }
     var typeFilter by rememberSaveable { mutableStateOf(0) }
-    var showEdit by remember { mutableStateOf(false) }
-    var pendingChange by remember { mutableStateOf<PendingBalanceChange?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var blockedDelete by remember { mutableStateOf(false) }
 
@@ -298,7 +309,7 @@ private fun AccountDetailScreen(
                     modifier = Modifier.padding(top = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    IconButton(onClick = { showEdit = true }) {
+                    IconButton(onClick = { onEditAccount(account) }) {
                         Icon(Icons.Default.Edit, contentDescription = "Editar cuenta")
                     }
                 }
@@ -353,20 +364,6 @@ private fun AccountDetailScreen(
                 }
             }
         }
-    }
-
-    if (showEdit) {
-        AccountDialog(
-            existing = account,
-            onDismiss = { showEdit = false },
-            onRequestBalanceChange = { acc, oldBalance, newBalance ->
-                pendingChange = PendingBalanceChange(acc, oldBalance, newBalance)
-            },
-        )
-    }
-
-    pendingChange?.let { change ->
-        BalanceChangeDialog(change = change, onDismiss = { pendingChange = null })
     }
 
     if (confirmDelete) {
@@ -428,9 +425,9 @@ private fun AccountCard(account: Account, balance: Double, onClick: () -> Unit) 
 }
 
 @Composable
-private fun AccountDialog(
+private fun AccountEditorScreen(
     existing: Account?,
-    onDismiss: () -> Unit,
+    onDone: () -> Unit,
     onRequestBalanceChange: (Account, Double, Double) -> Unit,
 ) {
     val data = Repo.data
@@ -439,21 +436,60 @@ private fun AccountDialog(
     val currentBalance = existing?.let { accountBalance(it, data) } ?: 0.0
     var balance by remember { mutableStateOf(if (existing != null) fmtInput(currentBalance) else "") }
     var error by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
 
     val inUse = existing != null && data.transactions.any {
         it.accountId == existing.id || it.toAccountId == existing.id
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = if (existing == null) "Nueva cuenta" else "Editar cuenta",
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
-            )
-        },
-        text = {
+    fun save() {
+        val value = if (balance.isBlank()) 0.0 else parseNum(balance)
+        when {
+            name.isBlank() -> error = "Escribe un nombre."
+            value == null -> error = "Saldo no válido."
+            else -> {
+                if (existing == null) {
+                    Repo.upsertAccount(
+                        Account(
+                            id = 0L,
+                            name = name.trim(),
+                            type = section,
+                            initialBalance = value,
+                            color = accountColor(section),
+                            section = section,
+                        )
+                    )
+                    onDone()
+                } else {
+                    val updated = existing.copy(
+                        name = name.trim(),
+                        type = section,
+                        color = accountColor(section),
+                        section = section,
+                    )
+                    Repo.upsertAccount(updated)
+                    if (value != currentBalance) {
+                        onRequestBalanceChange(updated, currentBalance, value)
+                    }
+                    onDone()
+                }
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp, bottom = 100.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        DetailHeader(
+            title = if (existing == null) "Nueva cuenta" else "Editar cuenta",
+            onBack = onDone,
+        )
+        SurfaceCard {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = name,
@@ -488,67 +524,45 @@ private fun AccountDialog(
                     Text(error!!, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val value = if (balance.isBlank()) 0.0 else parseNum(balance)
-                when {
-                    name.isBlank() -> error = "Escribe un nombre."
-                    value == null -> error = "Saldo no válido."
-                    else -> {
-                        if (existing == null) {
-                            Repo.upsertAccount(
-                                Account(
-                                    id = 0L,
-                                    name = name.trim(),
-                                    type = section,
-                                    initialBalance = value,
-                                    color = accountColor(section),
-                                    section = section,
-                                )
-                            )
-                            onDismiss()
-                        } else {
-                            val updated = existing.copy(
-                                name = name.trim(),
-                                type = section,
-                                color = accountColor(section),
-                                section = section,
-                            )
-                            Repo.upsertAccount(updated)
-                            if (value != currentBalance) {
-                                onRequestBalanceChange(updated, currentBalance, value)
-                            }
-                            onDismiss()
-                        }
-                    }
+        }
+        PrimaryButton(
+            text = "Guardar",
+            onClick = { save() },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (existing != null) {
+            SecondaryButton(
+                text = if (existing.archived) "Restaurar cuenta" else "Archivar cuenta",
+                onClick = {
+                    Repo.setAccountArchived(existing.id, !existing.archived)
+                    onDone()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (!inUse) {
+                TextButton(
+                    onClick = { confirmDelete = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Eliminar cuenta", color = ExpenseRed)
                 }
-            }) {
-                Text("Guardar", fontWeight = FontWeight.SemiBold)
             }
-        },
-        dismissButton = {
-            Row {
-                if (existing != null) {
-                    TextButton(onClick = {
-                        Repo.setAccountArchived(existing.id, true)
-                        onDismiss()
-                    }) {
-                        Text("Archivar")
-                    }
-                }
-                if (existing != null && !inUse) {
-                    TextButton(onClick = {
-                        Repo.deleteAccount(existing.id)
-                        onDismiss()
-                    }) {
-                        Text("Eliminar", color = ExpenseRed)
-                    }
-                }
-                TextButton(onClick = onDismiss) { Text("Cancelar") }
-            }
-        },
-    )
+        }
+    }
+
+    if (confirmDelete && existing != null) {
+        ConfirmDialog(
+            title = "Eliminar cuenta",
+            text = "Se eliminará la cuenta «${existing.name}». No se puede deshacer.",
+            confirmLabel = "Eliminar",
+            onConfirm = {
+                confirmDelete = false
+                Repo.deleteAccount(existing.id)
+                onDone()
+            },
+            onDismiss = { confirmDelete = false },
+        )
+    }
 }
 
 @Composable
@@ -657,36 +671,45 @@ private fun BalanceChangeDialog(change: PendingBalanceChange, onDismiss: () -> U
 }
 
 @Composable
-private fun ArchivedAccountsDialog(
+private fun ArchivedAccountsScreen(
     accounts: List<Account>,
+    onBack: () -> Unit,
     onRestore: (Account) -> Unit,
-    onDismiss: () -> Unit,
+    onOpen: (Account) -> Unit,
 ) {
     val data = Repo.data
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text("Cuentas archivadas", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (accounts.isEmpty()) {
-                    Text(
-                        text = "No hay cuentas archivadas.",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    accounts.forEach { account ->
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp, bottom = 100.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        DetailHeader(title = "Cuentas archivadas", onBack = onBack)
+        if (accounts.isEmpty()) {
+            EmptyState("🗄️", "Sin cuentas archivadas", "Cuando archives una cuenta aparecerá aquí.")
+        } else {
+            accounts
+                .sortedBy { it.name.lowercase() }
+                .forEach { account ->
+                    SurfaceCard(padding = 12.dp, modifier = Modifier.clickable { onOpen(account) }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(account.color).copy(alpha = 0.15f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(accountEmoji(account.section), fontSize = 20.sp)
+                            }
+                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(account.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(account.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    text = "${accountEmoji(account.section)} ${account.section} · ${fmtMoney(accountBalance(account, data))}",
-                                    fontSize = 11.sp,
+                                    text = "${account.section} · ${fmtMoney(accountBalance(account, data))}",
+                                    fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -696,10 +719,6 @@ private fun ArchivedAccountsDialog(
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Cerrar") }
-        },
-    )
+        }
+    }
 }

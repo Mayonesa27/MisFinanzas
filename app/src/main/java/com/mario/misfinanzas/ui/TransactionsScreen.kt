@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -223,25 +224,31 @@ fun TransactionsScreen(
 }
 
 @Composable
-fun TransactionDialog(existing: Txn?, onDismiss: () -> Unit) {
+fun TransactionEditorScreen(existing: Txn?, onDismiss: () -> Unit) {
     val data = Repo.data
+    val selectableAccounts = data.accounts.filter {
+        !it.archived || it.id == existing?.accountId || it.id == existing?.toAccountId
+    }
     var type by remember { mutableStateOf(existing?.type ?: TxType.EXPENSE) }
     var amount by remember { mutableStateOf(existing?.amount?.let { fmtInput(it) } ?: "") }
-    var accountId by remember { mutableStateOf(existing?.accountId ?: data.accounts.firstOrNull()?.id) }
+    var accountId by remember {
+        mutableStateOf(existing?.accountId ?: selectableAccounts.firstOrNull()?.id)
+    }
     var toAccountId by remember {
         mutableStateOf(
-            existing?.toAccountId ?: data.accounts.firstOrNull { it.id != accountId }?.id
+            existing?.toAccountId ?: selectableAccounts.firstOrNull { it.id != accountId }?.id
         )
     }
     var categoryId by remember {
         mutableStateOf(
             existing?.categoryId
-                ?: data.categories.firstOrNull { it.type == TxType.EXPENSE }?.id
+                ?: data.categories.firstOrNull { it.type == TxType.EXPENSE && !it.hidden }?.id
         )
     }
     var date by remember { mutableStateOf(existing?.date ?: LocalDate.now()) }
     var note by remember { mutableStateOf(existing?.note ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
 
     fun save() {
         val value = parseNum(amount)
@@ -271,122 +278,134 @@ fun TransactionDialog(existing: Txn?, onDismiss: () -> Unit) {
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = if (existing == null) "Nuevo movimiento" else "Editar movimiento",
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
+            DetailHeader(
+                title = if (existing == null) "Nuevo movimiento" else "Editar movimiento",
+                onBack = onDismiss,
+                actions = {
+                    if (existing != null) {
+                        IconButton(onClick = { confirmDelete = true }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Eliminar movimiento")
+                        }
+                    }
+                },
             )
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                PillSelector(
-                    options = listOf("Gasto", "Ingreso", "Transferencia"),
-                    selectedIndex = when (type) {
-                        TxType.EXPENSE -> 0
-                        TxType.INCOME -> 1
-                        TxType.TRANSFER -> 2
-                    },
-                    onSelect = { index ->
-                        type = when (index) {
-                            0 -> TxType.EXPENSE
-                            1 -> TxType.INCOME
-                            else -> TxType.TRANSFER
-                        }
-                        if (type != TxType.TRANSFER) {
-                            val current = data.categories.find { it.id == categoryId }
-                            if (current == null || current.type != type) {
-                                categoryId = data.categories.firstOrNull { it.type == type }?.id
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 100.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SurfaceCard {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PillSelector(
+                        options = listOf("Gasto", "Ingreso", "Transferencia"),
+                        selectedIndex = when (type) {
+                            TxType.EXPENSE -> 0
+                            TxType.INCOME -> 1
+                            TxType.TRANSFER -> 2
+                        },
+                        onSelect = { index ->
+                            type = when (index) {
+                                0 -> TxType.EXPENSE
+                                1 -> TxType.INCOME
+                                else -> TxType.TRANSFER
                             }
-                        }
-                        error = null
-                    },
-                )
-                OutlinedTextField(
-                    value = amount,
-                    onValueChange = { amount = it; error = null },
-                    label = { Text("Importe (€)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                val selectedAccount = data.accounts.find { it.id == accountId }
-                DropdownField(
-                    label = if (type == TxType.TRANSFER) "Cuenta de origen" else "Cuenta",
-                    items = data.accounts,
-                    selected = selectedAccount,
-                    itemLabel = { it.name },
-                    onSelect = { account: Account ->
-                        accountId = account.id
-                        if (toAccountId == account.id) {
-                            toAccountId = data.accounts.firstOrNull { a -> a.id != account.id }?.id
-                        }
-                    },
-                )
-                if (type == TxType.TRANSFER) {
-                    val destinations = data.accounts.filter { it.id != accountId }
+                            if (type != TxType.TRANSFER) {
+                                val current = data.categories.find { it.id == categoryId }
+                                if (current == null || current.type != type) {
+                                    categoryId = data.categories.firstOrNull { it.type == type && !it.hidden }?.id
+                                }
+                            }
+                            error = null
+                        },
+                    )
+                    OutlinedTextField(
+                        value = amount,
+                        onValueChange = { amount = it; error = null },
+                        label = { Text("Importe (€)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    val selectedAccount = selectableAccounts.find { it.id == accountId }
                     DropdownField(
-                        label = "Cuenta de destino",
-                        items = destinations,
-                        selected = destinations.find { it.id == toAccountId },
+                        label = if (type == TxType.TRANSFER) "Cuenta de origen" else "Cuenta",
+                        items = selectableAccounts,
+                        selected = selectedAccount,
                         itemLabel = { it.name },
-                        onSelect = { toAccountId = it.id },
+                        onSelect = { account: Account ->
+                            accountId = account.id
+                            if (toAccountId == account.id) {
+                                toAccountId = selectableAccounts.firstOrNull { a -> a.id != account.id }?.id
+                            }
+                        },
                     )
-                } else {
-                    val categories = data.categories.filter { it.type == type && (!it.hidden || it.id == categoryId) }
-                    DropdownField(
-                        label = "Categoría",
-                        items = categories,
-                        selected = categories.find { it.id == categoryId },
-                        itemLabel = { "${it.emoji} ${it.name}" },
-                        onSelect = { categoryId = it.id },
+                    if (type == TxType.TRANSFER) {
+                        val destinations = selectableAccounts.filter { it.id != accountId }
+                        DropdownField(
+                            label = "Cuenta de destino",
+                            items = destinations,
+                            selected = destinations.find { it.id == toAccountId },
+                            itemLabel = { it.name },
+                            onSelect = { toAccountId = it.id },
+                        )
+                    } else {
+                        val categories = data.categories.filter { it.type == type && (!it.hidden || it.id == categoryId) }
+                        DropdownField(
+                            label = "Categoría",
+                            items = categories,
+                            selected = categories.find { it.id == categoryId },
+                            itemLabel = { "${it.emoji} ${it.name}" },
+                            onSelect = { categoryId = it.id },
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Fecha",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                        DateField(date = date, onChange = { date = it })
+                    }
+                    OutlinedTextField(
+                        value = note,
+                        onValueChange = { note = it },
+                        label = { Text("Nota (opcional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                }
-                Column {
-                    Text(
-                        text = "Fecha",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 4.dp),
-                    )
-                    DateField(date = date, onChange = { date = it })
-                }
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text("Nota (opcional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (error != null) {
-                    Text(error!!, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { save() }) {
-                Text("Guardar", fontWeight = FontWeight.SemiBold)
-            }
-        },
-        dismissButton = {
-            Row {
-                if (existing != null) {
-                    TextButton(onClick = {
-                        Repo.deleteTxn(existing.id)
-                        onDismiss()
-                    }) {
-                        Text("Eliminar", color = ExpenseRed)
+                    if (error != null) {
+                        Text(error!!, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                     }
                 }
-                TextButton(onClick = onDismiss) { Text("Cancelar") }
             }
-        },
-    )
+            PrimaryButton(
+                text = "Guardar",
+                onClick = { save() },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+
+    if (confirmDelete && existing != null) {
+        ConfirmDialog(
+            title = "Eliminar movimiento",
+            text = "Se eliminará este movimiento. No se puede deshacer.",
+            confirmLabel = "Eliminar",
+            onConfirm = {
+                confirmDelete = false
+                Repo.deleteTxn(existing.id)
+                onDismiss()
+            },
+            onDismiss = { confirmDelete = false },
+        )
+    }
 }
 
 @Composable

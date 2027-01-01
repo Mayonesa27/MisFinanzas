@@ -117,12 +117,19 @@ fun AppRoot() {
         return
     }
 
-    BackHandler(enabled = sub != null) { sub = null }
+    BackHandler(enabled = sub != null || showTxDialog) {
+        if (showTxDialog) {
+            showTxDialog = false
+            editingTx = null
+        } else {
+            sub = null
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            if (sub == null) {
+            if (sub == null && !showTxDialog) {
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp,
@@ -153,7 +160,7 @@ fun AppRoot() {
             }
         },
         floatingActionButton = {
-            if (sub == null && (tab == Tab.HOME || tab == Tab.TX)) {
+            if (sub == null && !showTxDialog && (tab == Tab.HOME || tab == Tab.TX)) {
                 FloatingActionButton(
                     onClick = {
                         editingTx = null
@@ -172,7 +179,15 @@ fun AppRoot() {
                 .padding(innerPadding)
                 .fillMaxSize()
         ) {
-            when (val currentSub = sub) {
+            if (showTxDialog) {
+                TransactionEditorScreen(
+                    existing = editingTx,
+                    onDismiss = {
+                        showTxDialog = false
+                        editingTx = null
+                    },
+                )
+            } else when (val currentSub = sub) {
                 null -> when (tab) {
                     Tab.HOME -> HomeScreen(
                         period = period,
@@ -207,16 +222,6 @@ fun AppRoot() {
                 SubScreen.Interests -> InterestsScreen(onBack = { sub = null })
             }
         }
-    }
-
-    if (showTxDialog) {
-        TransactionDialog(
-            existing = editingTx,
-            onDismiss = {
-                showTxDialog = false
-                editingTx = null
-            },
-        )
     }
 
     if (showUpdateDialog) {
