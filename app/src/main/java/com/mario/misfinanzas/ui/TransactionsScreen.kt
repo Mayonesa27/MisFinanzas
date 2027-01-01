@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
@@ -67,6 +68,7 @@ fun TransactionsScreen(
     var typeFilter by rememberSaveable { mutableStateOf(0) }
     var accountFilter by rememberSaveable { mutableStateOf(0L) }
     var showHidden by rememberSaveable { mutableStateOf(false) }
+    var showSearch by rememberSaveable { mutableStateOf(false) }
     var hidingTxn by remember { mutableStateOf<Txn?>(null) }
 
     val periodTx = periodTransactions(data, period)
@@ -104,6 +106,15 @@ fun TransactionsScreen(
             DetailHeader(
                 title = "Movimientos",
                 actions = {
+                    IconButton(onClick = {
+                        showSearch = !showSearch
+                        if (!showSearch) query = ""
+                    }) {
+                        Icon(
+                            imageVector = if (showSearch) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = if (showSearch) "Cerrar búsqueda" else "Buscar",
+                        )
+                    }
                     IconButton(onClick = { showHidden = !showHidden }) {
                         Icon(
                             imageVector = if (showHidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
@@ -112,15 +123,17 @@ fun TransactionsScreen(
                     }
                 },
             )
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Buscar por nota, categoría o cuenta") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-            )
+            if (showSearch) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Buscar por nota, categoría o cuenta") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                )
+            }
             Spacer(Modifier.height(8.dp))
             val periodLabels = PeriodType.entries.map { it.label }
             val typeLabels = listOf("Todos", "Gastos", "Ingresos", "Transferencias")
@@ -139,6 +152,7 @@ fun TransactionsScreen(
                         onPeriodChange(Period(type, period.anchor))
                     },
                     modifier = Modifier.weight(1f),
+                    compact = true,
                 )
                 DropdownField(
                     label = "Movimiento",
@@ -147,6 +161,7 @@ fun TransactionsScreen(
                     itemLabel = { typeLabels[it] },
                     onSelect = { typeFilter = it },
                     modifier = Modifier.weight(1f),
+                    compact = true,
                 )
                 DropdownField(
                     label = "Cuenta",
@@ -155,6 +170,7 @@ fun TransactionsScreen(
                     itemLabel = { it.second },
                     onSelect = { accountFilter = it.first },
                     modifier = Modifier.weight(1f),
+                    compact = true,
                 )
             }
             PeriodNavigator(period = period, onChange = onPeriodChange, modifier = Modifier.fillMaxWidth())

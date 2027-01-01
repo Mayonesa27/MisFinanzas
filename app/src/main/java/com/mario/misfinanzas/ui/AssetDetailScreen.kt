@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mario.misfinanzas.data.*
@@ -632,22 +634,32 @@ fun InterestsScreen(onBack: () -> Unit) {
                 subtitle = "Añade los intereses que te pague el banco o la cuenta remunerada.",
             )
         } else {
-            list.forEach { i ->
-                SurfaceCard(
-                    modifier = Modifier.clickable { editing = i; showDialog = true },
-                    padding = 12.dp,
-                ) {
-                    Row(verticalAlignment = Alignment.Top) {
-                        Column(Modifier.weight(1f)) {
-                            Text(formatShortDate(i.date), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Interés bruto ${fmtMoney(i.gross)}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "Impuestos ${fmtMoney(i.taxes)}" + if (i.note.isNotBlank()) " · ${i.note}" else "",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                list.forEach { i ->
+                    SurfaceCard(
+                        modifier = Modifier.clickable { editing = i; showDialog = true },
+                        padding = 8.dp,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = formatShortDate(i.date) + if (i.note.isNotBlank()) " · ${i.note}" else "",
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "Bruto ${fmtMoney(i.gross)} · Imp. ${fmtMoney(i.taxes)}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(fmtMoney(i.net()), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
-                        Text(fmtMoney(i.net()), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

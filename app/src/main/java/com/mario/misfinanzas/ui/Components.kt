@@ -274,16 +274,17 @@ fun <T> DropdownField(
     placeholder: String = "Selecciona",
     itemColor: ((T) -> Color)? = null,
     itemIcon: ((T) -> ImageVector)? = null,
+    compact: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val fieldShape = RoundedCornerShape(14.dp)
+    val fieldShape = RoundedCornerShape(if (compact) 10.dp else 14.dp)
     Column(modifier) {
         if (label != null) {
             Text(
                 text = label,
-                fontSize = 12.sp,
+                fontSize = if (compact) 10.sp else 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 4.dp),
+                modifier = Modifier.padding(bottom = if (compact) 2.dp else 4.dp),
             )
         }
         Box(Modifier.fillMaxWidth()) {
@@ -295,7 +296,10 @@ fun <T> DropdownField(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+                    modifier = Modifier.padding(
+                        horizontal = if (compact) 10.dp else 14.dp,
+                        vertical = if (compact) 8.dp else 13.dp,
+                    ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (selected != null && itemIcon != null) {
@@ -303,9 +307,9 @@ fun <T> DropdownField(
                             imageVector = itemIcon.invoke(selected),
                             contentDescription = null,
                             tint = itemColor?.invoke(selected) ?: MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(if (compact) 16.dp else 18.dp),
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
                     }
                     Text(
                         text = selected?.let(itemLabel) ?: placeholder,
@@ -313,7 +317,7 @@ fun <T> DropdownField(
                         textAlign = TextAlign.Start,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        fontSize = 14.sp,
+                        fontSize = if (compact) 12.sp else 14.sp,
                         fontWeight = FontWeight.Medium,
                         color = (selected?.let { itemColor?.invoke(it) }) ?: MaterialTheme.colorScheme.onSurface,
                     )
@@ -321,6 +325,7 @@ fun <T> DropdownField(
                         Icons.Default.ArrowDropDown,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(if (compact) 20.dp else 24.dp),
                     )
                 }
             }

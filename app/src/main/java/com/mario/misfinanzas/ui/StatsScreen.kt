@@ -18,9 +18,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -58,6 +60,7 @@ fun StatsScreen(period: Period, onPeriodChange: (Period) -> Unit) {
     var typeFilter by rememberSaveable { mutableStateOf(0) }
     var accountFilter by rememberSaveable { mutableStateOf(0L) }
     var query by rememberSaveable { mutableStateOf("") }
+    var showSearch by rememberSaveable { mutableStateOf(false) }
 
     fun matches(t: Txn): Boolean {
         if (t.excludeFromTotals) return false
@@ -146,16 +149,31 @@ fun StatsScreen(period: Period, onPeriodChange: (Period) -> Unit) {
             .padding(top = 8.dp, bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        DetailHeader(title = "Estadísticas")
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Buscar por nota, categoría o cuenta") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+        DetailHeader(
+            title = "Estadísticas",
+            actions = {
+                IconButton(onClick = {
+                    showSearch = !showSearch
+                    if (!showSearch) query = ""
+                }) {
+                    Icon(
+                        imageVector = if (showSearch) Icons.Default.Close else Icons.Default.Search,
+                        contentDescription = if (showSearch) "Cerrar búsqueda" else "Buscar",
+                    )
+                }
+            },
         )
+        if (showSearch) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Buscar por nota, categoría o cuenta") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+            )
+        }
         val periodLabels = PeriodType.entries.map { it.label }
         val typeLabels = listOf("Todos", "Gastos", "Ingresos", "Transferencias")
         val accountOptions = listOf(0L to "Todas") + data.accounts.map { it.id to it.name }
@@ -173,6 +191,7 @@ fun StatsScreen(period: Period, onPeriodChange: (Period) -> Unit) {
                     onPeriodChange(Period(type, period.anchor))
                 },
                 modifier = Modifier.weight(1f),
+                compact = true,
             )
             DropdownField(
                 label = "Movimiento",
@@ -181,6 +200,7 @@ fun StatsScreen(period: Period, onPeriodChange: (Period) -> Unit) {
                 itemLabel = { typeLabels[it] },
                 onSelect = { typeFilter = it },
                 modifier = Modifier.weight(1f),
+                compact = true,
             )
             DropdownField(
                 label = "Cuenta",
@@ -189,6 +209,7 @@ fun StatsScreen(period: Period, onPeriodChange: (Period) -> Unit) {
                 itemLabel = { it.second },
                 onSelect = { accountFilter = it.first },
                 modifier = Modifier.weight(1f),
+                compact = true,
             )
         }
         PeriodNavigator(period = period, onChange = onPeriodChange, modifier = Modifier.fillMaxWidth())
