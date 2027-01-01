@@ -1,4 +1,4 @@
-# MisFinanzas
+# Mis Finanzas
 
 Aplicación Android de finanzas personales. Funciona sin conexión y sin cuentas:
 los datos se guardan solo en el teléfono.
@@ -6,21 +6,34 @@ los datos se guardan solo en el teléfono.
 ## Qué hace
 
 - **Cuentas**: crear y editar cuentas, cambiar su saldo, archivar y restaurar,
-  y agruparlas en Efectivo, Bancos e Inversiones.
-- **Movimientos**: gastos, ingresos y transferencias, con filtros por periodo,
-  tipo y cuenta, y búsqueda.
-- **Categorías** y **estadísticas** por categoría y evolución.
-- **Selector de periodo**: Semana, Mes, Año y Todo.
-- **Cartera de inversiones**: compras, ventas, dividendos e intereses (FIFO) y
-  resumen total con impuestos y comisiones informativos.
+  y agruparlas en Efectivo, Bancos e Inversiones. Cada cuenta tiene su detalle
+  con sus movimientos y filtros plegables.
+- **Movimientos**: gastos, ingresos y transferencias, con filtros plegables por
+  periodo, tipo y cuenta, búsqueda con lupa y posibilidad de ocultar
+  movimientos.
+- **Categorías** con iconos planos (212 iconos para elegir) y colores propios.
+- **Estadísticas**: por categoría y evolución, con filtros plegables y
+  gráficos circulares por tonos (cálidos en gastos, fríos en ingresos).
+- **Selector de periodo**: Semana, Mes, Año y Todo, con flechas.
+- **Gastos e ingresos fijos**: se repiten cada día, semana, mes o año y crean
+  sus movimientos solos. Se pueden editar, pausar, reanudar y eliminar.
+- **Presupuestos mensuales** totales y por categoría.
+- **Autocompletado de notas**: al escribir una nota salen las notas ya usadas
+  que coinciden; al pulsarla vacía salen las 5 últimas.
+- **Cartera de inversiones**: compras, ventas, dividendos e intereses (FIFO),
+  resumen total con filtro por año (Siempre o un año) y pantalla de intereses
+  agrupada por año.
 - **Bloqueo con PIN y huella**, tema claro/oscuro/sistema.
-- **Exportación e importación** de datos.
+- **Exportación e importación** de datos en JSON y exportación de movimientos
+  en CSV.
+- **Copia de seguridad automática semanal**: guarda una copia JSON cada 7 días
+  en la carpeta `copias` de la app y conserva las 8 últimas.
 - **Actualizaciones integradas**: la app consulta las releases de GitHub,
   muestra la versión nueva y sus cambios y descarga e instala el APK.
 
 ## Versión actual
 
-- **1.4.2** (versionCode 8).
+- **1.8.0** (versionCode 23).
 
 ## Tecnologías
 
@@ -54,3 +67,21 @@ también está en `Versiones/vX.Y.Z/` con el APK, el código y el README.
 - v1.3.2 — actualizador corregido (cierre al descargar e instalación).
 - v1.4.2 — edición de saldo, archivar cuentas, secciones, filtros de
   Movimientos y nuevo Resumen total de Cartera.
+- v1.5.0 — categoría oculta «Modificar Saldo», filtros en Estadísticas,
+  flechas de periodo y edición de sección de cuentas.
+- v1.5.1 — interruptor «Buscar al abrir la app» y sin campo de token.
+- v1.5.2 — gráficos de gastos e ingresos separados en Estadísticas.
+- v1.5.3 — ocultar movimientos con pulsación larga y botón de ojo.
+- v1.5.4 — los ajustes de saldo no cuentan en ningún total.
+- v1.6.0 — pantalla de detalle de cuenta y ajustes fuera de Movimientos.
+- v1.6.1 — botones de cuenta centrados y lista más compacta.
+- v1.7.0 — editores a pantalla completa y cuentas archivadas en pantalla nueva.
+- v1.7.1 — desplegables iguales y con color por sección de cuenta.
+- v1.7.2 — símbolos propios en lugar de emojis.
+- v1.7.3 — iconos planos (Material) para categorías y cuentas.
+- v1.7.4 — catálogo de iconos ampliado de 34 a 212.
+- v1.7.5 — lupa plegable, filtros más compactos e intereses más compactos.
+- v1.7.6 — Resumen total de Cartera por año y Estadísticas sin búsqueda.
+- v1.8.0 — gastos e ingresos fijos, filtros plegables, autocompletado de
+  notas, círculos por tipo en Estadísticas, intereses por año y copia de
+  seguridad automática semanal.
