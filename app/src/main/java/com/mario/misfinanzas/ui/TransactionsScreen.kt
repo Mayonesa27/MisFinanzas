@@ -262,6 +262,8 @@ fun TransactionDialog(existing: Txn?, onDismiss: () -> Unit) {
                     categoryId = if (type == TxType.TRANSFER) null else categoryId,
                     date = date,
                     note = note.trim(),
+                    excludeFromTotals = existing?.excludeFromTotals ?: false,
+                    hidden = existing?.hidden ?: false,
                 )
                 Repo.upsertTxn(saved)
                 onDismiss()
