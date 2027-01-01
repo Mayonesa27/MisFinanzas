@@ -343,10 +343,10 @@ fun fifoCost(buys: List<Buy>, sells: List<Sell>): Double {
     return cost
 }
 
-fun summaryFor(asset: Asset, data: AppData): AssetSummary {
-    val buys = data.buys.filter { it.assetId == asset.id }
-    val sells = data.sells.filter { it.assetId == asset.id }
-    val divs = data.dividends.filter { it.assetId == asset.id }
+fun summaryFor(asset: Asset, data: AppData, year: Int? = null): AssetSummary {
+    val buys = data.buys.filter { it.assetId == asset.id && (year == null || it.date.year == year) }
+    val sells = data.sells.filter { it.assetId == asset.id && (year == null || it.date.year == year) }
+    val divs = data.dividends.filter { it.assetId == asset.id && (year == null || it.date.year == year) }
     val compras = buys.sumOf { it.net() }
     val ventas = sells.sumOf { it.net() }
     val dividendos = divs.sumOf { it.net() }
@@ -368,17 +368,27 @@ fun summaryFor(asset: Asset, data: AppData): AssetSummary {
 
 fun isAssetActive(summary: AssetSummary): Boolean = !(summary.hasBuys && summary.remainingShares <= SHARE_EPS)
 
-fun investmentTotals(data: AppData): InvTotals {
-    val summaries = data.assets.map { summaryFor(it, data) }
+fun investmentTotals(data: AppData, year: Int? = null): InvTotals {
+    val summaries = data.assets.map { summaryFor(it, data, year) }
     val compras = summaries.sumOf { it.compras }
     val ventas = summaries.sumOf { it.ventas }
     val dividendos = summaries.sumOf { it.dividendos }
-    val intereses = data.interests.sumOf { it.net() }
+    val intereses = data.interests
+        .filter { year == null || it.date.year == year }
+        .sumOf { it.net() }
     val cost = summaries.sumOf { it.fifoCost }
     val ganancias = ventas - cost
-    val impuestosDividendos = data.dividends.sumOf { it.taxes }
-    val impuestosIntereses = data.interests.sumOf { it.taxes }
-    val comisionesCV = data.buys.sumOf { it.taxes } + data.sells.sumOf { it.taxes }
+    val impuestosDividendos = data.dividends
+        .filter { year == null || it.date.year == year }
+        .sumOf { it.taxes }
+    val impuestosIntereses = data.interests
+        .filter { year == null || it.date.year == year }
+        .sumOf { it.taxes }
+    val comisionesCV = data.buys
+        .filter { year == null || it.date.year == year }
+        .sumOf { it.taxes } + data.sells
+        .filter { year == null || it.date.year == year }
+        .sumOf { it.taxes }
     return InvTotals(
         compras = compras,
         ventas = ventas,
@@ -391,6 +401,16 @@ fun investmentTotals(data: AppData): InvTotals {
         impuestosIntereses = impuestosIntereses,
         comisionesCV = comisionesCV,
     )
+}
+
+/** Años con alguna operación de cartera o interés, de más nuevo a más antiguo. */
+fun investmentYears(data: AppData): List<Int> {
+    val years = mutableSetOf<Int>()
+    data.buys.forEach { years.add(it.date.year) }
+    data.sells.forEach { years.add(it.date.year) }
+    data.dividends.forEach { years.add(it.date.year) }
+    data.interests.forEach { years.add(it.date.year) }
+    return years.sortedDescending()
 }
 
 // ---------- CSV de movimientos ----------

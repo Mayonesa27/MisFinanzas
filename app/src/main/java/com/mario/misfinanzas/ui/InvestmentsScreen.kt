@@ -49,7 +49,9 @@ fun InvestmentsScreen(
     onOpenInterests: () -> Unit,
 ) {
     val data = Repo.data
-    val totals = investmentTotals(data)
+    var selectedYear by rememberSaveable { mutableStateOf<Int?>(null) }
+    val years = investmentYears(data)
+    val totals = investmentTotals(data, selectedYear)
     val summaries = data.assets.map { summaryFor(it, data) }
     val active = summaries.filter { isAssetActive(it) }.sortedBy { it.asset.name.lowercase() }
     val inactive = summaries.filter { !isAssetActive(it) }.sortedBy { it.asset.name.lowercase() }
@@ -68,12 +70,30 @@ fun InvestmentsScreen(
         DetailHeader(title = "Cartera")
 
         SurfaceCard {
-            Text("Resumen total", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text(
-                text = "Suma de todos los valores, activos e inactivos",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Resumen total", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = if (selectedYear == null) {
+                            "Suma de todos los valores, activos e inactivos"
+                        } else {
+                            "Datos solo de $selectedYear"
+                        },
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                DropdownField(
+                    label = null,
+                    items = listOf<Int?>(null) + years,
+                    selected = selectedYear,
+                    itemLabel = { it?.toString() ?: "Siempre" },
+                    onSelect = { selectedYear = it },
+                    modifier = Modifier.width(116.dp),
+                    compact = true,
+                )
+            }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(
