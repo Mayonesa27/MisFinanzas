@@ -121,7 +121,7 @@ fun AccountsScreen(onEditTx: (Txn) -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
             .padding(top = 8.dp, bottom = 100.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         DetailHeader(
             title = "Cuentas",
@@ -164,7 +164,7 @@ fun AccountsScreen(onEditTx: (Txn) -> Unit) {
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier.padding(top = 2.dp),
                 )
                 list.forEach { account ->
                     AccountCard(
@@ -284,13 +284,23 @@ private fun AccountDetailScreen(
                     onSelect = { typeFilter = it },
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = {
-                    if (inUse) blockedDelete = true else confirmDelete = true
-                }) {
-                    Icon(Icons.Default.Delete, contentDescription = "Eliminar cuenta")
+                Column(
+                    modifier = Modifier.padding(top = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    IconButton(onClick = {
+                        if (inUse) blockedDelete = true else confirmDelete = true
+                    }) {
+                        Icon(Icons.Default.Delete, contentDescription = "Eliminar cuenta")
+                    }
                 }
-                IconButton(onClick = { showEdit = true }) {
-                    Icon(Icons.Default.Edit, contentDescription = "Editar cuenta")
+                Column(
+                    modifier = Modifier.padding(top = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    IconButton(onClick = { showEdit = true }) {
+                        Icon(Icons.Default.Edit, contentDescription = "Editar cuenta")
+                    }
                 }
             }
             PeriodNavigator(period = period, onChange = onPeriodChange, modifier = Modifier.fillMaxWidth())
@@ -387,11 +397,11 @@ private fun AccountDetailScreen(
 
 @Composable
 private fun AccountCard(account: Account, balance: Double, onClick: () -> Unit) {
-    SurfaceCard(modifier = Modifier.clickable { onClick() }) {
+    SurfaceCard(padding = 12.dp, modifier = Modifier.clickable { onClick() }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
                     .background(Color(account.color).copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center,
