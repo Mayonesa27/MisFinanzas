@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -77,6 +79,7 @@ import com.mario.misfinanzas.data.TxType
 import com.mario.misfinanzas.data.formatDate
 import com.mario.misfinanzas.data.fmtMoney
 import com.mario.misfinanzas.data.noteSuggestions
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 
 @Composable
@@ -717,41 +720,52 @@ fun NoteField(
 ) {
     val data = Repo.data
     var focused by remember { mutableStateOf(false) }
-    var suppress by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf<String?>(null) }
+    val bringIntoView = remember { BringIntoViewRequester() }
     val suggestions = noteSuggestions(data, value).filter { !it.equals(value.trim(), ignoreCase = true) }
-    var expanded by remember { mutableStateOf(false) }
-    LaunchedEffect(value, focused, suggestions) {
-        if (suppress) {
-            suppress = false
-            expanded = false
-        } else {
-            expanded = focused && suggestions.isNotEmpty()
+    val showSuggestions = focused && suggestions.isNotEmpty() && picked == null
+    LaunchedEffect(focused) {
+        if (focused) {
+            delay(250)
+            bringIntoView.bringIntoView()
         }
     }
-    Box(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = value,
-            onValueChange = onValueChange,
+            onValueChange = { picked = null; onValueChange(it) },
             label = { Text(label) },
             singleLine = true,
             modifier = Modifier
                 .fillMaxWidth()
+                .bringIntoViewRequester(bringIntoView)
                 .onFocusChanged { focused = it.isFocused },
         )
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            shape = RoundedCornerShape(12.dp),
-        ) {
-            suggestions.forEach { suggestion ->
-                DropdownMenuItem(
-                    text = { Text(suggestion, fontSize = 14.sp) },
-                    onClick = {
-                        suppress = true
-                        expanded = false
-                        onValueChange(suggestion)
-                    },
-                )
+        if (showSuggestions) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+            ) {
+                Column {
+                    suggestions.forEach { suggestion ->
+                        Text(
+                            text = suggestion,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    picked = suggestion
+                                    onValueChange(suggestion)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                        )
+                    }
+                }
             }
         }
     }

@@ -18,8 +18,9 @@ los datos se guardan solo en el teléfono.
 - **Gastos e ingresos fijos**: se repiten cada día, semana, mes o año y crean
   sus movimientos solos. Se pueden editar, pausar, reanudar y eliminar.
 - **Presupuestos mensuales** totales y por categoría.
-- **Autocompletado de notas**: al escribir una nota salen las notas ya usadas
-  que coinciden; al pulsarla vacía salen las 5 últimas.
+- **Autocompletado de notas**: al escribir una nota salen debajo del campo
+  las notas ya usadas que coinciden, sin cerrar el teclado; al pulsarla vacía
+  salen las 5 últimas.
 - **Cartera de inversiones**: compras, ventas, dividendos e intereses (FIFO),
   resumen total con filtro por año (Siempre o un año) y pantalla de intereses
   agrupada por año.
@@ -33,7 +34,7 @@ los datos se guardan solo en el teléfono.
 
 ## Versión actual
 
-- **1.8.4** (versionCode 28).
+- **1.8.5** (versionCode 29).
 
 ## Tecnologías
 
@@ -103,3 +104,7 @@ también está en `Versiones/vX.Y.Z/` con el APK, el código y el README.
   actual.
 - v1.8.3.1 — más margen a los lados y algo más centrado el resumen en tres
   columnas de Movimientos.
+- v1.8.4 — ajustes de copia de seguridad configurables, clave de firma
+  propia y SHA-256 en cada release.
+- v1.8.5 — al escribir la nota en Nuevo movimiento la pantalla se sube con
+  el teclado, y el autocompletado ya no cierra el teclado.
