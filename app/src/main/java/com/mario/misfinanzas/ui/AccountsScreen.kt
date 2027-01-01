@@ -43,6 +43,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mario.misfinanzas.data.ACCOUNT_SECTIONS
+import com.mario.misfinanzas.data.ADJUST_CATEGORY_EXPENSE_ID
+import com.mario.misfinanzas.data.ADJUST_CATEGORY_INCOME_ID
 import com.mario.misfinanzas.data.Account
 import com.mario.misfinanzas.data.Repo
 import com.mario.misfinanzas.data.Txn
@@ -380,7 +382,7 @@ private fun BalanceChangeDialog(change: PendingBalanceChange, onDismiss: () -> U
                     )
                 } else if (choice == 1) {
                     Text(
-                        text = "Solo se actualizará el saldo, sin registrar ningún movimiento.",
+                        text = "Se creará un movimiento «Modificar Saldo». No contará en los totales (mes, año...).",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -412,9 +414,18 @@ private fun BalanceChangeDialog(change: PendingBalanceChange, onDismiss: () -> U
                         }
                     }
                     1 -> {
-                        val netEffect = change.oldBalance - change.account.initialBalance
-                        Repo.upsertAccount(
-                            change.account.copy(initialBalance = change.newBalance - netEffect)
+                        val adjustCategoryId = if (isIncrease) ADJUST_CATEGORY_INCOME_ID else ADJUST_CATEGORY_EXPENSE_ID
+                        Repo.upsertTxn(
+                            Txn(
+                                id = 0L,
+                                type = targetType,
+                                amount = amount,
+                                accountId = change.account.id,
+                                categoryId = adjustCategoryId,
+                                date = LocalDate.now(),
+                                note = "Modificar saldo",
+                                excludeFromTotals = true,
+                            )
                         )
                         onDismiss()
                     }
@@ -422,7 +433,7 @@ private fun BalanceChangeDialog(change: PendingBalanceChange, onDismiss: () -> U
                 }
             }) {
                 Text(
-                    text = if (choice == 1) "Actualizar saldo" else "Guardar",
+                    text = "Guardar",
                     fontWeight = FontWeight.SemiBold,
                 )
             }

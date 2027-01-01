@@ -252,6 +252,7 @@ fun encodeData(d: AppData): String {
                 put("type", c.type.name)
                 put("emoji", c.emoji)
                 put("color", c.color)
+                put("hidden", c.hidden)
             })
         }
     })
@@ -266,6 +267,7 @@ fun encodeData(d: AppData): String {
                 if (t.categoryId != null) put("categoryId", t.categoryId)
                 put("date", t.date.toString())
                 put("note", t.note)
+                if (t.excludeFromTotals) put("excludeFromTotals", true)
             })
         }
     })
@@ -371,9 +373,12 @@ fun decodeData(text: String): AppData? = runCatching {
                 type = runCatching { TxType.valueOf(o.optString("type", "EXPENSE")) }.getOrDefault(TxType.EXPENSE),
                 emoji = o.optString("emoji", "📦"),
                 color = o.optLong("color", 0xFF64748B),
+                hidden = o.optBoolean("hidden", false),
             )
         )
     }
+    if (categories.none { it.id == ADJUST_CATEGORY_INCOME_ID }) categories.add(adjustmentCategory(TxType.INCOME))
+    if (categories.none { it.id == ADJUST_CATEGORY_EXPENSE_ID }) categories.add(adjustmentCategory(TxType.EXPENSE))
 
     val transactions = mutableListOf<Txn>()
     val jt = root.optJSONArray("transactions") ?: JSONArray()
@@ -389,6 +394,7 @@ fun decodeData(text: String): AppData? = runCatching {
                 categoryId = if (o.has("categoryId") && !o.isNull("categoryId")) o.getLong("categoryId") else null,
                 date = LocalDate.parse(o.optString("date", LocalDate.now().toString())),
                 note = o.optString("note", ""),
+                excludeFromTotals = o.optBoolean("excludeFromTotals", false),
             )
         )
     }

@@ -250,7 +250,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
                 )
-                data.categories.filter { it.type == type }.forEach { category ->
+                data.categories.filter { it.type == type && !it.hidden }.forEach { category ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -484,7 +484,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             Text("Acerca de", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(4.dp))
             Text(
-                text = "Mis Finanzas 1.4.2 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
+                text = "Mis Finanzas 1.5.0 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -784,7 +784,7 @@ private fun BudgetDialog(existing: Budget?, onDismiss: () -> Unit) {
     val data = Repo.data
     val targets = listOf(BudgetTarget(null, "Total (todos los gastos)")) +
         data.categories
-            .filter { it.type == TxType.EXPENSE }
+            .filter { it.type == TxType.EXPENSE && !it.hidden }
             .sortedBy { it.name.lowercase() }
             .map { BudgetTarget(it.id, "${it.emoji} ${it.name}") }
 

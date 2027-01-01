@@ -35,6 +35,7 @@ data class Category(
     val type: TxType,
     val emoji: String,
     val color: Long,
+    val hidden: Boolean = false,
 )
 
 data class Txn(
@@ -46,6 +47,7 @@ data class Txn(
     val categoryId: Long? = null,
     val date: LocalDate,
     val note: String = "",
+    val excludeFromTotals: Boolean = false,
 )
 
 data class Budget(
@@ -115,6 +117,16 @@ fun defaultAccounts(): List<Account> = listOf(
     Account(2L, "Banco", "Banco", 0.0, 0xFF2563EB, section = "Bancos"),
 )
 
+const val ADJUST_CATEGORY_INCOME_ID = 900001L
+const val ADJUST_CATEGORY_EXPENSE_ID = 900002L
+
+fun adjustmentCategory(type: TxType): Category =
+    if (type == TxType.INCOME) {
+        Category(ADJUST_CATEGORY_INCOME_ID, "Modificar Saldo", TxType.INCOME, "⚖️", 0xFF16A34A, hidden = true)
+    } else {
+        Category(ADJUST_CATEGORY_EXPENSE_ID, "Modificar Saldo", TxType.EXPENSE, "⚖️", 0xFFDC2626, hidden = true)
+    }
+
 fun defaultCategories(): List<Category> = listOf(
     Category(1L, "Comida", TxType.EXPENSE, "🍽️", 0xFFEF4444),
     Category(2L, "Transporte", TxType.EXPENSE, "🚌", 0xFFF59E0B),
@@ -126,6 +138,8 @@ fun defaultCategories(): List<Category> = listOf(
     Category(8L, "Nómina", TxType.INCOME, "💼", 0xFF16A34A),
     Category(9L, "Ventas", TxType.INCOME, "💰", 0xFF0D9488),
     Category(10L, "Otros ingresos", TxType.INCOME, "➕", 0xFF22C55E),
+    adjustmentCategory(TxType.INCOME),
+    adjustmentCategory(TxType.EXPENSE),
 )
 
 // ---------- Formato ----------
@@ -272,10 +286,10 @@ fun periodTransactions(data: AppData, period: Period): List<Txn> =
     data.transactions.filter { period.contains(it.date) }
 
 fun sumIncome(transactions: List<Txn>): Double =
-    transactions.filter { it.type == TxType.INCOME }.sumOf { it.amount }
+    transactions.filter { it.type == TxType.INCOME && !it.excludeFromTotals }.sumOf { it.amount }
 
 fun sumExpense(transactions: List<Txn>): Double =
-    transactions.filter { it.type == TxType.EXPENSE }.sumOf { it.amount }
+    transactions.filter { it.type == TxType.EXPENSE && !it.excludeFromTotals }.sumOf { it.amount }
 
 data class AssetSummary(
     val asset: Asset,

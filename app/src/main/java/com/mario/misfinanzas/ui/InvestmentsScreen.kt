@@ -118,19 +118,19 @@ fun InvestmentsScreen(
                     StatTile(
                         "Impuestos dividendos",
                         fmtMoney(totals.impuestosDividendos),
-                        MaterialTheme.colorScheme.onSurface,
+                        ExpenseRed,
                         Modifier.fillMaxWidth(),
                     )
                     StatTile(
                         "Impuestos intereses",
                         fmtMoney(totals.impuestosIntereses),
-                        MaterialTheme.colorScheme.onSurface,
+                        ExpenseRed,
                         Modifier.fillMaxWidth(),
                     )
                     StatTile(
                         "Comisiones C/V",
                         fmtMoney(totals.comisionesCV),
-                        MaterialTheme.colorScheme.onSurface,
+                        ExpenseRed,
                         Modifier.fillMaxWidth(),
                     )
                 }

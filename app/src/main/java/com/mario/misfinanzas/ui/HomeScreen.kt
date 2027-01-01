@@ -62,7 +62,7 @@ fun HomeScreen(
     val periodBalance = income - expense
     val total = totalBalance(data)
 
-    val expenseTx = periodTx.filter { it.type == TxType.EXPENSE }
+    val expenseTx = periodTx.filter { it.type == TxType.EXPENSE && !it.excludeFromTotals }
     val categorySpending = expenseTx
         .groupBy { it.categoryId }
         .map { (categoryId, list) ->

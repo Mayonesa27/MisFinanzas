@@ -141,6 +141,7 @@ fun TransactionsScreen(
                     modifier = Modifier.weight(1f),
                 )
             }
+            PeriodNavigator(period = period, onChange = onPeriodChange, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Ingresos ${fmtMoney(income)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = IncomeGreen)
@@ -166,8 +167,8 @@ fun TransactionsScreen(
             ) {
                 groups.forEach { (date, list) ->
                     item(key = "day-$date") {
-                        val dayIncome = list.filter { it.type == TxType.INCOME }.sumOf { it.amount }
-                        val dayExpense = list.filter { it.type == TxType.EXPENSE }.sumOf { it.amount }
+                        val dayIncome = list.filter { it.type == TxType.INCOME && !it.excludeFromTotals }.sumOf { it.amount }
+                        val dayExpense = list.filter { it.type == TxType.EXPENSE && !it.excludeFromTotals }.sumOf { it.amount }
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -311,7 +312,7 @@ fun TransactionDialog(existing: Txn?, onDismiss: () -> Unit) {
                         onSelect = { toAccountId = it.id },
                     )
                 } else {
-                    val categories = data.categories.filter { it.type == type }
+                    val categories = data.categories.filter { it.type == type && (!it.hidden || it.id == categoryId) }
                     DropdownField(
                         label = "Categoría",
                         items = categories,
