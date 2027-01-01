@@ -192,7 +192,9 @@ fun TransactionsScreen(
                 Spacer(Modifier.height(8.dp))
                 val balance = income - expense
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     SummaryColumn(

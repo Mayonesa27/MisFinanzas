@@ -12,8 +12,8 @@ android {
         applicationId = "com.mario.misfinanzas"
         minSdk = 26
         targetSdk = 36
-        versionCode = 26
-        versionName = "1.8.3"
+        versionCode = 27
+        versionName = "1.8.3.1"
     }
 
     signingConfigs {

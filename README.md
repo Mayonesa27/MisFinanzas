@@ -33,7 +33,7 @@ los datos se guardan solo en el teléfono.
 
 ## Versión actual
 
-- **1.8.3** (versionCode 26).
+- **1.8.3.1** (versionCode 27).
 
 ## Tecnologías
 
@@ -92,3 +92,5 @@ también está en `Versiones/vX.Y.Z/` con el APK, el código y el README.
 - v1.8.3 — en Movimientos, resumen en tres columnas (Ingresos, Gastos y
   Balance). Botón «Hoy» en el navegador de periodo para volver al periodo
   actual.
+- v1.8.3.1 — más margen a los lados y algo más centrado el resumen en tres
+  columnas de Movimientos.
