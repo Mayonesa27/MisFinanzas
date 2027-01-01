@@ -17,14 +17,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,8 +54,6 @@ fun StatsScreen(period: Period, onPeriodChange: (Period) -> Unit) {
     val data = Repo.data
     var typeFilter by rememberSaveable { mutableStateOf(0) }
     var accountFilter by rememberSaveable { mutableStateOf(0L) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var showSearch by rememberSaveable { mutableStateOf(false) }
 
     fun matches(t: Txn): Boolean {
         if (t.excludeFromTotals) return false
@@ -73,16 +66,7 @@ fun StatsScreen(period: Period, onPeriodChange: (Period) -> Unit) {
         val accountOk = accountFilter == 0L ||
             t.accountId == accountFilter ||
             t.toAccountId == accountFilter
-        val category = data.categories.find { it.id == t.categoryId }
-        val account = data.accounts.find { it.id == t.accountId }
-        val destination = data.accounts.find { it.id == t.toAccountId }
-        val q = query.trim().lowercase()
-        val textOk = q.isEmpty() ||
-            t.note.lowercase().contains(q) ||
-            category?.name?.lowercase()?.contains(q) == true ||
-            account?.name?.lowercase()?.contains(q) == true ||
-            destination?.name?.lowercase()?.contains(q) == true
-        return typeOk && accountOk && textOk
+        return typeOk && accountOk
     }
 
     val periodTx = periodTransactions(data, period)
@@ -149,31 +133,7 @@ fun StatsScreen(period: Period, onPeriodChange: (Period) -> Unit) {
             .padding(top = 8.dp, bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        DetailHeader(
-            title = "Estadísticas",
-            actions = {
-                IconButton(onClick = {
-                    showSearch = !showSearch
-                    if (!showSearch) query = ""
-                }) {
-                    Icon(
-                        imageVector = if (showSearch) Icons.Default.Close else Icons.Default.Search,
-                        contentDescription = if (showSearch) "Cerrar búsqueda" else "Buscar",
-                    )
-                }
-            },
-        )
-        if (showSearch) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Buscar por nota, categoría o cuenta") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-            )
-        }
+        DetailHeader(title = "Estadísticas")
         val periodLabels = PeriodType.entries.map { it.label }
         val typeLabels = listOf("Todos", "Gastos", "Ingresos", "Transferencias")
         val accountOptions = listOf(0L to "Todas") + data.accounts.map { it.id to it.name }
