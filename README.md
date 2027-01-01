@@ -33,7 +33,7 @@ los datos se guardan solo en el teléfono.
 
 ## Versión actual
 
-- **1.8.2** (versionCode 25).
+- **1.8.3** (versionCode 26).
 
 ## Tecnologías
 
@@ -89,3 +89,6 @@ también está en `Versiones/vX.Y.Z/` con el APK, el código y el README.
   ingresos y gastos van dentro de una tarjeta, en dos cajas.
 - v1.8.2 — en Movimientos, Ingresos y Gastos salen en filas compactas con el
   importe a la derecha. Mejoras de rendimiento y optimización.
+- v1.8.3 — en Movimientos, resumen en tres columnas (Ingresos, Gastos y
+  Balance). Botón «Hoy» en el navegador de periodo para volver al periodo
+  actual.

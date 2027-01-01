@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mario.misfinanzas.data.Account
@@ -189,9 +190,32 @@ fun TransactionsScreen(
             SurfaceCard(padding = 12.dp) {
                 PeriodNavigator(period = period, onChange = onPeriodChange, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TotalRow("Ingresos", fmtMoney(income), IncomeGreen)
-                    TotalRow("Gastos", fmtMoney(expense), ExpenseRed)
+                val balance = income - expense
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SummaryColumn(
+                        label = "Ingresos",
+                        value = fmtMoney(income),
+                        color = IncomeGreen,
+                        alignment = TextAlign.Start,
+                        modifier = Modifier.weight(1f),
+                    )
+                    SummaryColumn(
+                        label = "Gastos",
+                        value = fmtMoney(expense),
+                        color = ExpenseRed,
+                        alignment = TextAlign.Center,
+                        modifier = Modifier.weight(1f),
+                    )
+                    SummaryColumn(
+                        label = "Balance",
+                        value = fmtMoney(balance),
+                        color = if (balance >= 0) IncomeGreen else ExpenseRed,
+                        alignment = TextAlign.End,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
             Spacer(Modifier.height(4.dp))
@@ -473,22 +497,29 @@ private fun HideTxnDialog(txn: Txn, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun TotalRow(label: String, value: String, color: Color) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(color.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+private fun SummaryColumn(
+    label: String,
+    value: String,
+    color: Color,
+    alignment: TextAlign,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = when (alignment) {
+            TextAlign.End -> Alignment.End
+            TextAlign.Center -> Alignment.CenterHorizontally
+            else -> Alignment.Start
+        },
     ) {
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
+        Spacer(Modifier.height(2.dp))
         Text(
             text = value,
             fontSize = 13.sp,

@@ -138,23 +138,36 @@ fun PeriodNavigator(
     modifier: Modifier = Modifier,
 ) {
     if (period.type == PeriodType.ALL) return
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        IconButton(onClick = { onChange(period.previous()) }) {
-            Icon(Icons.Default.ChevronLeft, contentDescription = "Periodo anterior")
+    val today = Period(period.type, LocalDate.now())
+    val isCurrent = period.label() == today.label()
+    Box(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.align(Alignment.Center),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            IconButton(onClick = { onChange(period.previous()) }) {
+                Icon(Icons.Default.ChevronLeft, contentDescription = "Periodo anterior")
+            }
+            Text(
+                text = period.label(),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 6.dp),
+                maxLines = 1,
+            )
+            IconButton(onClick = { onChange(period.next()) }) {
+                Icon(Icons.Default.ChevronRight, contentDescription = "Periodo siguiente")
+            }
         }
-        Text(
-            text = period.label(),
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 6.dp),
-            maxLines = 1,
-        )
-        IconButton(onClick = { onChange(period.next()) }) {
-            Icon(Icons.Default.ChevronRight, contentDescription = "Periodo siguiente")
+        if (!isCurrent) {
+            TextButton(
+                onClick = { onChange(today) },
+                modifier = Modifier.align(Alignment.CenterEnd),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+            ) {
+                Text("Hoy", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
