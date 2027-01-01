@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mario.misfinanzas.data.AppData
 import com.mario.misfinanzas.data.Period
 import com.mario.misfinanzas.data.PeriodType
 import com.mario.misfinanzas.data.Repo
@@ -83,7 +84,6 @@ fun StatsScreen(period: Period, onPeriodChange: (Period) -> Unit) {
 
     val periodTx = periodTransactions(data, period)
     val relevant = periodTx.filter { matches(it) }
-    val total = relevant.sumOf { it.amount }
 
     val filterLabels = listOf("Movimientos", "Gastos", "Ingresos", "Transferencias")
     val sectionLabel = filterLabels[typeFilter]
@@ -92,14 +92,6 @@ fun StatsScreen(period: Period, onPeriodChange: (Period) -> Unit) {
         2 -> IncomeGreen
         else -> MaterialTheme.colorScheme.onSurface
     }
-
-    val byCategory = relevant
-        .groupBy { it.categoryId }
-        .map { (categoryId, list) ->
-            val category = data.categories.find { it.id == categoryId }
-            Triple(category, list.sumOf { it.amount }, list.size)
-        }
-        .sortedByDescending { it.second }
 
     val locale = Locale.forLanguageTag("es-ES")
     val evolution = when (period.type) {
@@ -201,109 +193,26 @@ fun StatsScreen(period: Period, onPeriodChange: (Period) -> Unit) {
         }
         PeriodNavigator(period = period, onChange = onPeriodChange, modifier = Modifier.fillMaxWidth())
 
-        SurfaceCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "$sectionLabel del periodo",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = fmtMoney(total),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = totalColor,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            if (byCategory.isEmpty()) {
-                Text(
-                    text = "Sin movimientos en este periodo.",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    DonutChart(
-                        entries = byCategory.take(6).map {
-                            Color(it.first?.color ?: 0xFF64748B) to it.second.toFloat()
-                        },
-                        modifier = Modifier.size(150.dp),
-                        centerTitle = fmtMoney(total),
-                        centerSub = sectionLabel,
-                    )
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        byCategory.take(6).forEach { (category, amount, _) ->
-                            val percent = if (total > 0) (amount / total * 100).toInt() else 0
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(category?.color ?: 0xFF64748B))
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = "${category?.emoji ?: "📦"} ${category?.name ?: "Otros"}",
-                                    fontSize = 11.sp,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = "$percent%",
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                byCategory.forEach { (category, amount, count) ->
-                    val percent = if (total > 0) (amount / total * 100).toInt() else 0
-                    val color = Color(category?.color ?: 0xFF64748B)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "${category?.emoji ?: "📦"} ${category?.name ?: "Sin categoría"}",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = "${fmtMoney(amount)} · $percent% · $count ${if (count == 1) "mov." else "movs."}",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.height(5.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        val fraction = if (total > 0) (amount / total).toFloat().coerceIn(0f, 1f) else 0f
-                        if (fraction > 0f) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth(fraction)
-                                    .fillMaxHeight()
-                                    .background(color)
-                            )
-                        }
-                    }
-                }
-            }
+        if (typeFilter == 0) {
+            CategoryStatsCard(
+                title = "Gastos del periodo",
+                totalColor = ExpenseRed,
+                transactions = relevant.filter { it.type == TxType.EXPENSE },
+                data = data,
+            )
+            CategoryStatsCard(
+                title = "Ingresos del periodo",
+                totalColor = IncomeGreen,
+                transactions = relevant.filter { it.type == TxType.INCOME },
+                data = data,
+            )
+        } else {
+            CategoryStatsCard(
+                title = "$sectionLabel del periodo",
+                totalColor = totalColor,
+                transactions = relevant,
+                data = data,
+            )
         }
 
         SurfaceCard {
@@ -328,6 +237,128 @@ fun StatsScreen(period: Period, onPeriodChange: (Period) -> Unit) {
                 )
             } else {
                 IncomeExpenseBars(points = evolution)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryStatsCard(
+    title: String,
+    totalColor: Color,
+    transactions: List<Txn>,
+    data: AppData,
+) {
+    val total = transactions.sumOf { it.amount }
+    val byCategory = transactions
+        .groupBy { it.categoryId }
+        .map { (categoryId, list) ->
+            val category = data.categories.find { it.id == categoryId }
+            Triple(category, list.sumOf { it.amount }, list.size)
+        }
+        .sortedByDescending { it.second }
+
+    SurfaceCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = title,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = fmtMoney(total),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = totalColor,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        if (byCategory.isEmpty()) {
+            Text(
+                text = "Sin movimientos en este periodo.",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                DonutChart(
+                    entries = byCategory.take(6).map {
+                        Color(it.first?.color ?: 0xFF64748B) to it.second.toFloat()
+                    },
+                    modifier = Modifier.size(150.dp),
+                    centerTitle = fmtMoney(total),
+                    centerSub = title.removeSuffix(" del periodo"),
+                )
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    byCategory.take(6).forEach { (category, amount, _) ->
+                        val percent = if (total > 0) (amount / total * 100).toInt() else 0
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(category?.color ?: 0xFF64748B))
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "${category?.emoji ?: "📦"} ${category?.name ?: "Otros"}",
+                                fontSize = 11.sp,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "$percent%",
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            byCategory.forEach { (category, amount, count) ->
+                val percent = if (total > 0) (amount / total * 100).toInt() else 0
+                val color = Color(category?.color ?: 0xFF64748B)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "${category?.emoji ?: "📦"} ${category?.name ?: "Sin categoría"}",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${fmtMoney(amount)} · $percent% · $count ${if (count == 1) "mov." else "movs."}",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(5.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    val fraction = if (total > 0) (amount / total).toFloat().coerceIn(0f, 1f) else 0f
+                    if (fraction > 0f) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(fraction)
+                                .fillMaxHeight()
+                                .background(color)
+                        )
+                    }
+                }
             }
         }
     }
