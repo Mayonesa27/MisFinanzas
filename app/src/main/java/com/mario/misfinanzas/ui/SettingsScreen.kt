@@ -76,7 +76,6 @@ fun SettingsScreen(onBack: () -> Unit) {
     var pinDialog by remember { mutableStateOf<PinDialogMode?>(null) }
     val bioAvailable = remember { biometricAvailable(context) }
     val scope = rememberCoroutineScope()
-    var tokenInput by remember { mutableStateOf(AppSettings.githubToken) }
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
@@ -381,23 +380,27 @@ fun SettingsScreen(onBack: () -> Unit) {
         SurfaceCard {
             Text("Actualizaciones", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text(
-                text = "Comprueba si hay una versión nueva en el repositorio privado de GitHub.",
+                text = "Comprueba si hay una versión nueva en GitHub.",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
-            OutlinedTextField(
-                value = tokenInput,
-                onValueChange = { tokenInput = it },
-                label = { Text("Token de GitHub (para repo privado)") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
+            BackupRow(
+                icon = Icons.Default.Search,
+                title = "Buscar al abrir la app",
+                subtitle = if (AppSettings.autoCheckUpdates) {
+                    "Sí: comprueba si hay versión nueva al abrir la app"
+                } else {
+                    "No: solo al pulsar «Buscar actualizaciones»"
+                },
+                onClick = { AppSettings.setAutoCheckUpdatesEnabled(!AppSettings.autoCheckUpdates) },
+                trailing = {
+                    Switch(
+                        checked = AppSettings.autoCheckUpdates,
+                        onCheckedChange = { AppSettings.setAutoCheckUpdatesEnabled(it) },
+                    )
+                },
             )
-            Spacer(Modifier.size(6.dp))
-            TextButton(onClick = { AppSettings.saveGithubToken(tokenInput) }) {
-                Text("Guardar token", fontWeight = FontWeight.SemiBold)
-            }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             BackupRow(
                 icon = Icons.Default.Search,
@@ -405,12 +408,11 @@ fun SettingsScreen(onBack: () -> Unit) {
                 subtitle = "Compara la versión instalada con la última del repo",
                 onClick = {
                     if (checking || downloading) return@BackupRow
-                    AppSettings.saveGithubToken(tokenInput)
                     scope.launch {
                         checking = true
                         updateStatus = null
                         pendingUpdate = null
-                        val result = UpdateChecker.check(context, AppSettings.githubToken)
+                        val result = UpdateChecker.check(context, "")
                         checking = false
                         result.onSuccess { info ->
                             if (info == null) updateStatus = "Ya tienes la última versión."
@@ -452,7 +454,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         val file = UpdateChecker.download(
                             context = context,
                             url = info.downloadUrl,
-                            token = AppSettings.githubToken,
+                            token = "",
                             onProgress = { progress = it },
                         )
                         downloading = false
@@ -484,7 +486,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             Text("Acerca de", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(4.dp))
             Text(
-                text = "Mis Finanzas 1.5.0 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
+                text = "Mis Finanzas 1.5.1 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -92,9 +92,8 @@ fun AppRoot() {
     }
 
     LaunchedEffect(Unit) {
-        val token = AppSettings.githubToken
-        if (token.isNotBlank()) {
-            UpdateChecker.check(context, token).getOrNull()?.let {
+        if (AppSettings.autoCheckUpdates) {
+            UpdateChecker.check(context, "").getOrNull()?.let {
                 pendingUpdate = it
                 showUpdateDialog = true
             }
@@ -243,7 +242,7 @@ fun AppRoot() {
                             val file = UpdateChecker.download(
                                 context = context,
                                 url = info.downloadUrl,
-                                token = AppSettings.githubToken,
+                                token = "",
                                 onProgress = { updateProgress = it },
                             )
                             downloadingUpdate = false

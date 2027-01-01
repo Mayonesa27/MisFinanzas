@@ -32,7 +32,7 @@ object AppSettings {
         private set
     var biometric by mutableStateOf(false)
         private set
-    var githubToken by mutableStateOf("")
+    var autoCheckUpdates by mutableStateOf(true)
         private set
 
     private var pinRecord by mutableStateOf("")
@@ -47,7 +47,7 @@ object AppSettings {
         pinRecord = prefs.getString("pin", "") ?: ""
         pinLength = prefs.getInt("pinLength", 4).coerceIn(4, 6)
         biometric = prefs.getBoolean("biometric", false) && pinRecord.isNotEmpty()
-        githubToken = prefs.getString("githubToken", "") ?: ""
+        autoCheckUpdates = prefs.getBoolean("autoCheckUpdates", true)
     }
 
     fun setTheme(mode: ThemeMode) {
@@ -105,8 +105,8 @@ object AppSettings {
         prefs.edit().putBoolean("biometric", enabled).apply()
     }
 
-    fun saveGithubToken(token: String) {
-        githubToken = token.trim()
-        prefs.edit().putString("githubToken", githubToken).apply()
+    fun setAutoCheckUpdatesEnabled(enabled: Boolean) {
+        autoCheckUpdates = enabled
+        prefs.edit().putBoolean("autoCheckUpdates", enabled).apply()
     }
 }
