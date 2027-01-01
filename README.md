@@ -51,6 +51,15 @@ cd "D:\Documentos\Proyectos\Programas\MisFinanzas - Actualizandose\Codigo"
 
 El APK queda en `app/build/outputs/apk/release/app-release.apk`.
 
+## Firma
+
+El APK de release se firma con una clave propia guardada fuera del repositorio:
+`keystore/misfinanzas-release.jks` y `keystore/keystore.properties`, en la
+carpeta superior a `Codigo`. `app/build.gradle.kts` lee ese archivo. Si no
+existe, el build usa la clave de depuración. El keystore y sus contraseñas no
+se suben a GitHub. Guarda una copia de ambos archivos: sin ellos no se podrán
+firmar actualizaciones que se instalen encima de la app.
+
 ## Repositorio y versiones
 
 Repositorio público: https://github.com/Mayonesa27/MisFinanzas
