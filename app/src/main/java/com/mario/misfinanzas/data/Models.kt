@@ -316,6 +316,10 @@ data class Period(val type: PeriodType, val anchor: LocalDate = LocalDate.now())
 fun periodTransactions(data: AppData, period: Period): List<Txn> =
     data.transactions.filter { period.contains(it.date) }
 
+/** Movimiento «Modificar Saldo» (categoría oculta de ajuste). */
+fun Txn.isAdjust(): Boolean =
+    categoryId == ADJUST_CATEGORY_INCOME_ID || categoryId == ADJUST_CATEGORY_EXPENSE_ID
+
 fun sumIncome(transactions: List<Txn>): Double =
     transactions.filter { it.type == TxType.INCOME && !it.excludeFromTotals }.sumOf { it.amount }
 

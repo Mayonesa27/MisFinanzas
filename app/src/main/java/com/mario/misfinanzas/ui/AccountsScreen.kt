@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mario.misfinanzas.data.ACCOUNT_SECTIONS
@@ -64,9 +65,8 @@ import com.mario.misfinanzas.data.accountBalance
 import com.mario.misfinanzas.data.fmtInput
 import com.mario.misfinanzas.data.fmtMoney
 import com.mario.misfinanzas.data.formatDay
+import com.mario.misfinanzas.data.isAdjust
 import com.mario.misfinanzas.data.parseNum
-import com.mario.misfinanzas.data.sumExpense
-import com.mario.misfinanzas.data.sumIncome
 import com.mario.misfinanzas.data.totalBalance
 import java.time.LocalDate
 import kotlin.math.abs
@@ -241,8 +241,10 @@ private fun AccountDetailScreen(
     val periodTx = data.transactions.filter {
         period.contains(it.date) && (it.accountId == account.id || it.toAccountId == account.id)
     }
-    val income = sumIncome(periodTx)
-    val expense = sumExpense(periodTx)
+    val isInvestment = account.section == "Inversiones"
+    fun counted(t: Txn): Boolean = !t.excludeFromTotals || (isInvestment && t.isAdjust())
+    val income = periodTx.filter { it.type == TxType.INCOME && counted(it) }.sumOf { it.amount }
+    val expense = periodTx.filter { it.type == TxType.EXPENSE && counted(it) }.sumOf { it.amount }
 
     val filtered = periodTx.filter { t ->
         when (typeFilter) {
@@ -326,11 +328,38 @@ private fun AccountDetailScreen(
                     )
                 }
             }
-            PeriodNavigator(period = period, onChange = onPeriodChange, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Ingresos ${fmtMoney(income)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = IncomeGreen)
-                Text("Gastos ${fmtMoney(expense)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ExpenseRed)
+            SurfaceCard(padding = 12.dp) {
+                PeriodNavigator(period = period, onChange = onPeriodChange, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                val balance = income - expense
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SummaryColumn(
+                        label = "Ingresos",
+                        value = fmtMoney(income),
+                        color = IncomeGreen,
+                        alignment = TextAlign.Start,
+                        modifier = Modifier.weight(1f),
+                    )
+                    SummaryColumn(
+                        label = "Gastos",
+                        value = fmtMoney(expense),
+                        color = ExpenseRed,
+                        alignment = TextAlign.Center,
+                        modifier = Modifier.weight(1f),
+                    )
+                    SummaryColumn(
+                        label = "Balance",
+                        value = fmtMoney(balance),
+                        color = if (balance >= 0) IncomeGreen else ExpenseRed,
+                        alignment = TextAlign.End,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
             Spacer(Modifier.height(4.dp))
         }
@@ -348,8 +377,8 @@ private fun AccountDetailScreen(
             ) {
                 groups.forEach { (date, list) ->
                     item(key = "day-$date") {
-                        val dayIncome = list.filter { it.type == TxType.INCOME && !it.excludeFromTotals }.sumOf { it.amount }
-                        val dayExpense = list.filter { it.type == TxType.EXPENSE && !it.excludeFromTotals }.sumOf { it.amount }
+                        val dayIncome = list.filter { it.type == TxType.INCOME && counted(it) }.sumOf { it.amount }
+                        val dayExpense = list.filter { it.type == TxType.EXPENSE && counted(it) }.sumOf { it.amount }
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -622,7 +651,11 @@ private fun BalanceChangeDialog(change: PendingBalanceChange, onDismiss: () -> U
                     )
                 } else if (choice == 1) {
                     Text(
-                        text = "Se creará un movimiento «Modificar Saldo». No contará en los totales (mes, año...).",
+                        text = if (change.account.section == "Inversiones") {
+                            "Se creará un movimiento «Modificar Saldo». En esta cuenta de Inversiones sí cuenta en los totales de la cuenta (Ingresos, Gastos y Balance)."
+                        } else {
+                            "Se creará un movimiento «Modificar Saldo». No contará en los totales (mes, año...)."
+                        },
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

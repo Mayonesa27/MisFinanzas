@@ -500,36 +500,3 @@ private fun HideTxnDialog(txn: Txn, onDismiss: () -> Unit) {
     )
 }
 
-@Composable
-private fun SummaryColumn(
-    label: String,
-    value: String,
-    color: Color,
-    alignment: TextAlign,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = when (alignment) {
-            TextAlign.End -> Alignment.End
-            TextAlign.Center -> Alignment.CenterHorizontally
-            else -> Alignment.Start
-        },
-    ) {
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = value,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = color,
-            maxLines = 1,
-        )
-    }
-}

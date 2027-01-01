@@ -34,7 +34,7 @@ los datos se guardan solo en el teléfono.
 
 ## Versión actual
 
-- **1.8.5** (versionCode 29).
+- **1.8.6** (versionCode 30).
 
 ## Tecnologías
 
@@ -108,3 +108,6 @@ también está en `Versiones/vX.Y.Z/` con el APK, el código y el README.
   propia y SHA-256 en cada release.
 - v1.8.5 — al escribir la nota en Nuevo movimiento la pantalla se sube con
   el teclado, y el autocompletado ya no cierra el teclado.
+- v1.8.6 — detalle de cuenta con tarjeta de periodo y resumen Ingresos,
+  Gastos y Balance, y «Modificar Saldo» cuenta en los totales de las cuentas
+  de Inversiones.
