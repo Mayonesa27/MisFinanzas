@@ -33,7 +33,7 @@ los datos se guardan solo en el teléfono.
 
 ## Versión actual
 
-- **1.8.1** (versionCode 24).
+- **1.8.2** (versionCode 25).
 
 ## Tecnologías
 
@@ -87,3 +87,5 @@ también está en `Versiones/vX.Y.Z/` con el APK, el código y el README.
   seguridad automática semanal.
 - v1.8.1 — en Movimientos, el navegador de periodo y los totales de
   ingresos y gastos van dentro de una tarjeta, en dos cajas.
+- v1.8.2 — en Movimientos, Ingresos y Gastos salen en filas compactas con el
+  importe a la derecha. Mejoras de rendimiento y optimización.

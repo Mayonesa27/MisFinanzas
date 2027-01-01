@@ -1,5 +1,6 @@
 package com.mario.misfinanzas.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -188,12 +189,9 @@ fun TransactionsScreen(
             SurfaceCard(padding = 12.dp) {
                 PeriodNavigator(period = period, onChange = onPeriodChange, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    StatTile("Ingresos", fmtMoney(income), IncomeGreen, Modifier.weight(1f))
-                    StatTile("Gastos", fmtMoney(expense), ExpenseRed, Modifier.weight(1f))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TotalRow("Ingresos", fmtMoney(income), IncomeGreen)
+                    TotalRow("Gastos", fmtMoney(expense), ExpenseRed)
                 }
             }
             Spacer(Modifier.height(4.dp))
@@ -472,4 +470,31 @@ private fun HideTxnDialog(txn: Txn, onDismiss: () -> Unit) {
             TextButton(onClick = onDismiss) { Text("Cancelar") }
         },
     )
+}
+
+@Composable
+private fun TotalRow(label: String, value: String, color: Color) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(color.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        Text(
+            text = value,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = color,
+            maxLines = 1,
+        )
+    }
 }
