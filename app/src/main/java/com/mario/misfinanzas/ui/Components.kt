@@ -1,6 +1,7 @@
 package com.mario.misfinanzas.ui
 
 import android.app.DatePickerDialog
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -270,8 +271,10 @@ fun <T> DropdownField(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     placeholder: String = "Selecciona",
+    itemColor: ((T) -> Color)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val fieldShape = RoundedCornerShape(14.dp)
     Column(modifier) {
         if (label != null) {
             Text(
@@ -282,27 +285,48 @@ fun <T> DropdownField(
             )
         }
         Box(Modifier.fillMaxWidth()) {
-            OutlinedButton(
+            Surface(
                 onClick = { expanded = true },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                shape = fieldShape,
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
-                Text(
-                    text = selected?.let(itemLabel) ?: placeholder,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Start,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = selected?.let(itemLabel) ?: placeholder,
+                        modifier = Modifier.weight(1f),
+                        textAlign = TextAlign.Start,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = (selected?.let { itemColor?.invoke(it) }) ?: MaterialTheme.colorScheme.onSurface,
+                    )
+                    Icon(
+                        Icons.Default.ArrowDropDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                shape = fieldShape,
+            ) {
                 items.forEach { item ->
                     DropdownMenuItem(
-                        text = { Text(itemLabel(item)) },
+                        text = {
+                            Text(
+                                text = itemLabel(item),
+                                fontSize = 14.sp,
+                                color = itemColor?.invoke(item) ?: Color.Unspecified,
+                            )
+                        },
                         onClick = {
                             expanded = false
                             onSelect(item)
