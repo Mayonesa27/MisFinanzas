@@ -33,7 +33,7 @@ los datos se guardan solo en el teléfono.
 
 ## Versión actual
 
-- **1.8.3.1** (versionCode 27).
+- **1.8.4** (versionCode 28).
 
 ## Tecnologías
 

@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mario.misfinanzas.data.*
 import kotlinx.coroutines.launch
+import java.io.File
 import java.time.LocalDate
 
 @Composable
@@ -72,6 +73,11 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
     val data = Repo.data
     val context = LocalContext.current
     var lastBackup by remember { mutableStateOf(AutoBackup.lastBackupDate(context)) }
+    var backupEnabled by remember { mutableStateOf(AutoBackup.isEnabled(context)) }
+    var backupInterval by remember { mutableStateOf(AutoBackup.intervalDays(context)) }
+    var backupKeep by remember { mutableStateOf(AutoBackup.keepCount(context)) }
+    var showBackups by remember { mutableStateOf(false) }
+    var pendingRestore by remember { mutableStateOf<File?>(null) }
 
     var categoryDialog by remember { mutableStateOf(false) }
     var editingCategory by remember { mutableStateOf<Category?>(null) }
@@ -371,17 +377,86 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
         SurfaceCard {
             Text("Copia de seguridad", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text(
-                text = "Todo se guarda en este teléfono. Exporta una copia para no perderlo.",
+                text = "Todo se guarda en este teléfono. Configura la copia automática o haz una copia cuando quieras.",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp),
             )
             BackupRow(
                 icon = Icons.Default.Save,
-                title = "Copia automática semanal",
+                title = "Copia automática",
+                subtitle = if (backupEnabled) {
+                    "Activada: se guarda sola en la carpeta copias de la app"
+                } else {
+                    "Desactivada: solo se hacen copias cuando tú quieras"
+                },
+                onClick = {
+                    backupEnabled = !backupEnabled
+                    AutoBackup.setEnabled(context, backupEnabled)
+                },
+                trailing = {
+                    Switch(
+                        checked = backupEnabled,
+                        onCheckedChange = {
+                            backupEnabled = it
+                            AutoBackup.setEnabled(context, it)
+                        },
+                    )
+                },
+            )
+            if (backupEnabled) {
+                Text(
+                    text = "Frecuencia",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+                )
+                PillSelector(
+                    options = AutoBackup.INTERVAL_OPTIONS.map { it.second },
+                    selectedIndex = AutoBackup.INTERVAL_OPTIONS
+                        .indexOfFirst { it.first == backupInterval }
+                        .coerceAtLeast(0),
+                    onSelect = {
+                        backupInterval = AutoBackup.INTERVAL_OPTIONS[it].first
+                        AutoBackup.setIntervalDays(context, backupInterval)
+                    },
+                )
+                Text(
+                    text = "Copias que se guardan",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                )
+                PillSelector(
+                    options = AutoBackup.KEEP_OPTIONS.map { "Últimas $it" },
+                    selectedIndex = AutoBackup.KEEP_OPTIONS.indexOf(backupKeep).coerceAtLeast(0),
+                    onSelect = {
+                        backupKeep = AutoBackup.KEEP_OPTIONS[it]
+                        AutoBackup.setKeepCount(context, backupKeep)
+                    },
+                )
+                val next = AutoBackup.nextBackupDate(context)
+                Text(
+                    text = "Última: " +
+                        (lastBackup?.let { "${it.dayOfMonth}/${it.monthValue}/${it.year}" } ?: "ninguna todavía") +
+                        (next?.let { " · Próxima: ${it.dayOfMonth}/${it.monthValue}/${it.year}" } ?: ""),
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(vertical = 2.dp),
+            )
+            BackupRow(
+                icon = Icons.Default.Save,
+                title = "Hacer copia ahora",
                 subtitle = lastBackup?.let {
-                    "Última: ${it.dayOfMonth}/${it.monthValue}/${it.year} · se guarda una cada semana en la carpeta copias de la app"
-                } ?: "Se guarda una copia cada semana en la carpeta copias de la app",
+                    "Última: ${it.dayOfMonth}/${it.monthValue}/${it.year} · se guarda en la carpeta copias de la app"
+                } ?: "Se guarda en la carpeta copias de la app",
                 onClick = {
                     val ok = AutoBackup.runNow(context)
                     if (ok) lastBackup = AutoBackup.lastBackupDate(context)
@@ -391,6 +466,13 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
                         Toast.LENGTH_SHORT,
                     ).show()
                 },
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            BackupRow(
+                icon = Icons.Default.Restore,
+                title = "Restaurar copia guardada",
+                subtitle = "Elige una de las copias automáticas y vuelve a esos datos",
+                onClick = { showBackups = true },
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             BackupRow(
@@ -533,7 +615,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
             Text("Acerca de", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(4.dp))
             Text(
-                text = "Mis Finanzas 1.8.3.1 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
+                text = "Mis Finanzas 1.8.4 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -561,6 +643,80 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
     }
     pinDialog?.let { mode ->
         PinDialog(mode = mode, onDismiss = { pinDialog = null })
+    }
+    if (showBackups) {
+        val backups = AutoBackup.listBackups(context)
+        AlertDialog(
+            onDismissRequest = { showBackups = false },
+            title = {
+                Text("Copias guardadas", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (backups.isEmpty()) {
+                        Text(
+                            text = "No hay copias guardadas todavía.",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        backups.forEach { file ->
+                            val date = file.name
+                                .removePrefix("mis_finanzas_")
+                                .removeSuffix(".json")
+                            BackupRow(
+                                icon = Icons.Default.Restore,
+                                title = date,
+                                subtitle = "${(file.length() + 1023) / 1024} KB",
+                                onClick = {
+                                    showBackups = false
+                                    pendingRestore = file
+                                },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val ok = AutoBackup.runNow(context)
+                    if (ok) lastBackup = AutoBackup.lastBackupDate(context)
+                    showBackups = false
+                    Toast.makeText(
+                        context,
+                        if (ok) "Copia guardada" else "No se pudo guardar la copia",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }) {
+                    Text("Hacer copia ahora", fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBackups = false }) { Text("Cerrar") }
+            },
+        )
+    }
+    pendingRestore?.let { file ->
+        val date = file.name.removePrefix("mis_finanzas_").removeSuffix(".json")
+        ConfirmDialog(
+            title = "Restaurar copia",
+            text = "Se sustituirán los datos actuales por los de la copia del $date. No se puede deshacer.",
+            confirmLabel = "Restaurar",
+            onConfirm = {
+                val ok = AutoBackup.restore(context, file)
+                pendingRestore = null
+                if (ok) lastBackup = AutoBackup.lastBackupDate(context)
+                Toast.makeText(
+                    context,
+                    if (ok) "Copia restaurada" else "No se pudo restaurar la copia",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            },
+            onDismiss = { pendingRestore = null },
+        )
     }
 }
 
