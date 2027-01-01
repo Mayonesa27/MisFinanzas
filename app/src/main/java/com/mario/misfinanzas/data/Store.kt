@@ -11,6 +11,7 @@ import java.time.LocalDate
 
 object Repo {
     private lateinit var file: File
+    private lateinit var appContext: Context
     private var ready = false
 
     var data by mutableStateOf(AppData())
@@ -18,6 +19,7 @@ object Repo {
 
     fun init(context: Context) {
         if (ready) return
+        appContext = context.applicationContext
         file = File(context.filesDir, "mis_finanzas.json")
         data = if (file.exists()) {
             runCatching { decodeData(file.readText(Charsets.UTF_8)) }.getOrNull() ?: AppData()
@@ -31,7 +33,9 @@ object Repo {
 
     private fun save() {
         if (::file.isInitialized) {
-            runCatching { file.writeText(encodeData(data), Charsets.UTF_8) }
+            val text = encodeData(data)
+            runCatching { file.writeText(text, Charsets.UTF_8) }
+            ExternalBackup.sync(appContext, text)
         }
     }
 

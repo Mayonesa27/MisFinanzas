@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Password
@@ -78,6 +79,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
     var backupKeep by remember { mutableStateOf(AutoBackup.keepCount(context)) }
     var showBackups by remember { mutableStateOf(false) }
     var pendingRestore by remember { mutableStateOf<File?>(null) }
+    var externalName by remember { mutableStateOf(ExternalBackup.folderName(context)) }
 
     var categoryDialog by remember { mutableStateOf(false) }
     var editingCategory by remember { mutableStateOf<Category?>(null) }
@@ -107,6 +109,33 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
 
     fun toggleBiometric() {
         if (AppSettings.biometric) AppSettings.setBiometricEnabled(false) else enableBiometric()
+    }
+
+    val folderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        AppLock.hold = false
+        if (uri != null) {
+            val result = ExternalBackup.setFolder(context, uri)
+            externalName = ExternalBackup.folderName(context)
+            val msg = when (result) {
+                ExternalBackup.LinkResult.RESTORED -> "Datos recuperados de la carpeta"
+                ExternalBackup.LinkResult.LINKED -> "Se guardará una copia en esa carpeta"
+                ExternalBackup.LinkResult.FAILED -> "No se pudo usar la carpeta"
+            }
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun toggleExternal() {
+        if (externalName != null) {
+            ExternalBackup.clearFolder(context)
+            externalName = null
+            Toast.makeText(context, "Ya no se guarda fuera de la app", Toast.LENGTH_SHORT).show()
+        } else {
+            AppLock.hold = true
+            folderLauncher.launch(null)
+        }
     }
 
     val exportJsonLauncher = rememberLauncherForActivityResult(
@@ -383,6 +412,23 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
                 modifier = Modifier.padding(bottom = 4.dp),
             )
             BackupRow(
+                icon = Icons.Default.Folder,
+                title = "Guardar fuera de la app",
+                subtitle = if (externalName != null) {
+                    "Sí: se guarda en «$externalName». Tus datos siguen ahí aunque borres e instales la app."
+                } else {
+                    "Elige una carpeta. Tus datos siguen ahí aunque borres e instales la app."
+                },
+                onClick = { toggleExternal() },
+                trailing = {
+                    Switch(
+                        checked = externalName != null,
+                        onCheckedChange = { toggleExternal() },
+                    )
+                },
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            BackupRow(
                 icon = Icons.Default.Save,
                 title = "Copia automática",
                 subtitle = if (backupEnabled) {
@@ -615,7 +661,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
             Text("Acerca de", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(4.dp))
             Text(
-                text = "Mis Finanzas 1.8.6 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
+                text = "Mis Finanzas 1.8.7 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

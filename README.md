@@ -29,12 +29,15 @@ los datos se guardan solo en el teléfono.
   en CSV.
 - **Copia de seguridad automática semanal**: guarda una copia JSON cada 7 días
   en la carpeta `copias` de la app y conserva las 8 últimas.
+- **Guardado fuera de la app**: opción en Ajustes para guardar también los datos
+  en una carpeta elegida del teléfono (por ejemplo Documentos). Así siguen ahí
+  aunque se borre la app; al reinstalar se elige la misma carpeta y vuelven.
 - **Actualizaciones integradas**: la app consulta las releases de GitHub,
   muestra la versión nueva y sus cambios y descarga e instala el APK.
 
 ## Versión actual
 
-- **1.8.6** (versionCode 30).
+- **1.8.7** (versionCode 31).
 
 ## Tecnologías
 
@@ -111,3 +114,5 @@ también está en `Versiones/vX.Y.Z/` con el APK, el código y el README.
 - v1.8.6 — detalle de cuenta con tarjeta de periodo y resumen Ingresos,
   Gastos y Balance, y «Modificar Saldo» cuenta en los totales de las cuentas
   de Inversiones.
+- v1.8.7 — guardar los datos en una carpeta elegida fuera de la app para
+  recuperarlos al reinstalar, y arreglos internos y mejoras de rendimiento.

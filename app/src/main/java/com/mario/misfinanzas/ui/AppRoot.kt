@@ -1,6 +1,9 @@
 package com.mario.misfinanzas.ui
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -42,6 +45,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.mario.misfinanzas.data.AppLock
 import com.mario.misfinanzas.data.AppSettings
 import com.mario.misfinanzas.data.AutoBackup
+import com.mario.misfinanzas.data.ExternalBackup
 import com.mario.misfinanzas.data.Period
 import com.mario.misfinanzas.data.PeriodType
 import com.mario.misfinanzas.data.UpdateChecker
@@ -85,6 +89,24 @@ fun AppRoot() {
     var updateProgress by remember { mutableStateOf(0) }
 
     val context = LocalContext.current
+    var showRestorePrompt by remember { mutableStateOf(ExternalBackup.shouldAskRestore(context)) }
+    val restoreFolderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        AppLock.hold = false
+        showRestorePrompt = false
+        if (uri != null) {
+            val result = ExternalBackup.setFolder(context, uri)
+            val msg = when (result) {
+                ExternalBackup.LinkResult.RESTORED -> "Datos recuperados"
+                ExternalBackup.LinkResult.LINKED -> "Carpeta lista para guardar los datos"
+                ExternalBackup.LinkResult.FAILED -> "No se pudo usar la carpeta"
+            }
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        } else {
+            ExternalBackup.dismissAsk(context)
+        }
+    }
     val activity = remember(context) { context.findActivity() }
     val lifecycleOwner = remember(activity) { activity as? androidx.lifecycle.LifecycleOwner }
     val locked = AppSettings.hasPin && !AppLock.unlocked
@@ -237,6 +259,34 @@ fun AppRoot() {
                 )
             }
         }
+    }
+
+    if (showRestorePrompt) {
+        AlertDialog(
+            onDismissRequest = {
+                showRestorePrompt = false
+                ExternalBackup.dismissAsk(context)
+            },
+            title = { Text("¿Recuperar tus datos?") },
+            text = {
+                Text(
+                    "Si guardaste tus datos fuera de la app, elige la carpeta donde estaban y vuelven a aparecer. " +
+                    "Si es la primera vez, empieza de cero y activa «Guardar fuera de la app» en Ajustes."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    AppLock.hold = true
+                    restoreFolderLauncher.launch(null)
+                }) { Text("Elegir carpeta") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showRestorePrompt = false
+                    ExternalBackup.dismissAsk(context)
+                }) { Text("Empezar de cero") }
+            },
+        )
     }
 
     if (showUpdateDialog) {
