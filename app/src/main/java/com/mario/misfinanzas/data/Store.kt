@@ -380,7 +380,7 @@ fun decodeData(text: String): AppData? = runCatching {
                 id = o.getLong("id"),
                 name = o.optString("name", "Categoría"),
                 type = runCatching { TxType.valueOf(o.optString("type", "EXPENSE")) }.getOrDefault(TxType.EXPENSE),
-                emoji = o.optString("emoji", "📦"),
+                emoji = symbolForEmoji(o.optString("emoji", "●")),
                 color = o.optLong("color", 0xFF64748B),
                 hidden = o.optBoolean("hidden", false),
             )

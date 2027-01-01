@@ -303,7 +303,7 @@ private fun CategoryStatsCard(
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "${category?.emoji ?: "📦"} ${category?.name ?: "Otros"}",
+                                text = "${category?.emoji ?: "●"} ${category?.name ?: "Otros"}",
                                 fontSize = 11.sp,
                                 modifier = Modifier.weight(1f),
                                 maxLines = 1,
@@ -328,7 +328,7 @@ private fun CategoryStatsCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "${category?.emoji ?: "📦"} ${category?.name ?: "Sin categoría"}",
+                        text = "${category?.emoji ?: "●"} ${category?.name ?: "Sin categoría"}",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.weight(1f),

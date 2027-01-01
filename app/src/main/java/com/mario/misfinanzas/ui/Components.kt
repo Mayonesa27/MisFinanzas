@@ -71,6 +71,7 @@ import com.mario.misfinanzas.data.Txn
 import com.mario.misfinanzas.data.TxType
 import com.mario.misfinanzas.data.formatDate
 import com.mario.misfinanzas.data.fmtMoney
+import com.mario.misfinanzas.data.symbolForEmoji
 import java.time.LocalDate
 
 @Composable
@@ -497,7 +498,7 @@ fun TxnRow(
     val account = data.accounts.find { it.id == txn.accountId }
     val destination = data.accounts.find { it.id == txn.toAccountId }
     val isTransfer = txn.type == TxType.TRANSFER
-    val emoji = if (isTransfer) "🔄" else category?.emoji ?: "❓"
+    val emoji = if (isTransfer) "⇄" else symbolForEmoji(category?.emoji ?: "?")
     val accent = when (txn.type) {
         TxType.EXPENSE -> Color(category?.color ?: 0xFFDC2626)
         TxType.INCOME -> Color(category?.color ?: 0xFF16A34A)

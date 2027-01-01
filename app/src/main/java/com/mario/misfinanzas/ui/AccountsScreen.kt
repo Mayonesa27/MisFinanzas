@@ -71,10 +71,10 @@ import java.time.LocalDate
 import kotlin.math.abs
 
 fun accountEmoji(section: String): String = when (section) {
-    "Efectivo" -> "💵"
-    "Bancos" -> "🏦"
-    "Inversiones" -> "📈"
-    else -> "👛"
+    "Efectivo" -> "€"
+    "Bancos" -> "▤"
+    "Inversiones" -> "▲"
+    else -> "◆"
 }
 
 fun accountColor(section: String): Long = when (section) {

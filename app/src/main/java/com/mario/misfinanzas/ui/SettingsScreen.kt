@@ -39,6 +39,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -486,7 +487,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             Text("Acerca de", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(4.dp))
             Text(
-                text = "Mis Finanzas 1.7.1 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
+                text = "Mis Finanzas 1.7.2 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -654,9 +655,10 @@ private fun CategoryDialog(existing: Category?, onDismiss: () -> Unit) {
     val data = Repo.data
     var type by remember { mutableStateOf(existing?.type ?: TxType.EXPENSE) }
     var name by remember { mutableStateOf(existing?.name ?: "") }
-    var emoji by remember { mutableStateOf(existing?.emoji ?: "🏷️") }
+    var emoji by remember { mutableStateOf(symbolForEmoji(existing?.emoji ?: "●")) }
     var color by remember { mutableStateOf(existing?.color ?: CategoryPalette.first()) }
     var error by remember { mutableStateOf<String?>(null) }
+    var showPicker by remember { mutableStateOf(false) }
 
     val inUse = existing != null && (
         data.transactions.any { it.categoryId == existing.id } ||
@@ -690,14 +692,19 @@ private fun CategoryDialog(existing: Category?, onDismiss: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                Text("Símbolo", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = emoji,
-                        onValueChange = { if (it.length <= 4) emoji = it },
-                        label = { Text("Emoji") },
-                        singleLine = true,
-                        modifier = Modifier.width(96.dp),
-                    )
+                    Surface(
+                        onClick = { showPicker = true },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.size(52.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(emoji, fontSize = 22.sp)
+                        }
+                    }
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it; error = null },
@@ -733,7 +740,7 @@ private fun CategoryDialog(existing: Category?, onDismiss: () -> Unit) {
                 }
                 if (existing != null && inUse) {
                     Text(
-                        text = "En uso: no se puede eliminar. Puedes cambiar el nombre, el emoji o el color.",
+                        text = "En uso: no se puede eliminar. Puedes cambiar el nombre, el símbolo o el color.",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -753,7 +760,7 @@ private fun CategoryDialog(existing: Category?, onDismiss: () -> Unit) {
                             id = existing?.id ?: 0L,
                             name = name.trim(),
                             type = existing?.type ?: type,
-                            emoji = emoji.ifBlank { "🏷️" },
+                            emoji = emoji.ifBlank { "●" },
                             color = color,
                         )
                     )
@@ -775,6 +782,58 @@ private fun CategoryDialog(existing: Category?, onDismiss: () -> Unit) {
                 }
                 TextButton(onClick = onDismiss) { Text("Cancelar") }
             }
+        },
+    )
+
+    if (showPicker) {
+        SymbolPickerDialog(
+            current = emoji,
+            onSelect = { emoji = it; showPicker = false },
+            onDismiss = { showPicker = false },
+        )
+    }
+}
+
+@Composable
+private fun SymbolPickerDialog(
+    current: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("Elige un símbolo", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CATEGORY_SYMBOLS.chunked(6).forEach { rowItems ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rowItems.forEach { symbol ->
+                            val selected = symbol == current
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (selected) MaterialTheme.colorScheme.primaryContainer
+                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                    )
+                                    .clickable { onSelect(symbol) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(symbol, fontSize = 18.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
         },
     )
 }
