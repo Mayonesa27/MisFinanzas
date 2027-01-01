@@ -337,7 +337,8 @@ fun TransactionEditorScreen(existing: Txn?, onDismiss: () -> Unit) {
                         label = if (type == TxType.TRANSFER) "Cuenta de origen" else "Cuenta",
                         items = selectableAccounts,
                         selected = selectedAccount,
-                        itemLabel = { "${accountEmoji(it.section)} ${it.name}" },
+                        itemLabel = { it.name },
+                        itemIcon = { accountIcon(it.section) },
                         itemColor = { Color(accountColor(it.section)) },
                         onSelect = { account: Account ->
                             accountId = account.id
@@ -352,7 +353,8 @@ fun TransactionEditorScreen(existing: Txn?, onDismiss: () -> Unit) {
                             label = "Cuenta de destino",
                             items = destinations,
                             selected = destinations.find { it.id == toAccountId },
-                            itemLabel = { "${accountEmoji(it.section)} ${it.name}" },
+                            itemLabel = { it.name },
+                            itemIcon = { accountIcon(it.section) },
                             itemColor = { Color(accountColor(it.section)) },
                             onSelect = { toAccountId = it.id },
                         )
@@ -362,7 +364,8 @@ fun TransactionEditorScreen(existing: Txn?, onDismiss: () -> Unit) {
                             label = "Categoría",
                             items = categories,
                             selected = categories.find { it.id == categoryId },
-                            itemLabel = { "${it.emoji} ${it.name}" },
+                            itemLabel = { it.name },
+                            itemIcon = { categoryIcon(it.emoji) },
                             onSelect = { categoryId = it.id },
                         )
                     }

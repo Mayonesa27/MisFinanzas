@@ -70,13 +70,6 @@ import com.mario.misfinanzas.data.totalBalance
 import java.time.LocalDate
 import kotlin.math.abs
 
-fun accountEmoji(section: String): String = when (section) {
-    "Efectivo" -> "€"
-    "Bancos" -> "▤"
-    "Inversiones" -> "▲"
-    else -> "◆"
-}
-
 fun accountColor(section: String): Long = when (section) {
     "Efectivo" -> 0xFF16A34A
     "Bancos" -> 0xFF2563EB
@@ -264,12 +257,23 @@ private fun AccountDetailScreen(
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
             DetailHeader(title = account.name, onBack = onBack)
-            Text(
-                text = "${accountEmoji(account.section)} ${account.section} · Saldo ${fmtMoney(accountBalance(account, data))}",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(bottom = 8.dp),
-            )
+            ) {
+                Icon(
+                    accountIcon(account.section),
+                    contentDescription = null,
+                    tint = Color(account.color),
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = "${account.section} · Saldo ${fmtMoney(accountBalance(account, data))}",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             val typeLabels = listOf("Todos", "Gastos", "Ingresos", "Transferencias")
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -403,7 +407,7 @@ private fun AccountCard(account: Account, balance: Double, onClick: () -> Unit) 
                     .background(Color(account.color).copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(accountEmoji(account.section), fontSize = 20.sp)
+                Icon(accountIcon(account.section), contentDescription = null, tint = Color(account.color), modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -502,7 +506,8 @@ private fun AccountEditorScreen(
                     label = "Sección",
                     items = ACCOUNT_SECTIONS,
                     selected = section,
-                    itemLabel = { "${accountEmoji(it)} $it" },
+                    itemLabel = { it },
+                    itemIcon = { accountIcon(it) },
                     onSelect = { section = it },
                 )
                 OutlinedTextField(
@@ -603,7 +608,8 @@ private fun BalanceChangeDialog(change: PendingBalanceChange, onDismiss: () -> U
                         label = if (isIncrease) "Categoría (ingreso)" else "Categoría (gasto)",
                         items = categories,
                         selected = categories.find { it.id == categoryId },
-                        itemLabel = { "${it.emoji} ${it.name}" },
+                        itemLabel = { it.name },
+                        itemIcon = { categoryIcon(it.emoji) },
                         onSelect = { categoryId = it.id },
                     )
                 } else if (choice == 1) {
@@ -702,7 +708,7 @@ private fun ArchivedAccountsScreen(
                                     .background(Color(account.color).copy(alpha = 0.15f)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(accountEmoji(account.section), fontSize = 20.sp)
+                                Icon(accountIcon(account.section), contentDescription = null, tint = Color(account.color), modifier = Modifier.size(20.dp))
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {

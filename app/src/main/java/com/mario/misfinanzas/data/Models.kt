@@ -123,50 +123,23 @@ const val ADJUST_CATEGORY_EXPENSE_ID = 900002L
 
 fun adjustmentCategory(type: TxType): Category =
     if (type == TxType.INCOME) {
-        Category(ADJUST_CATEGORY_INCOME_ID, "Modificar Saldo", TxType.INCOME, "±", 0xFF16A34A, hidden = true)
+        Category(ADJUST_CATEGORY_INCOME_ID, "Modificar Saldo", TxType.INCOME, "tune", 0xFF16A34A, hidden = true)
     } else {
-        Category(ADJUST_CATEGORY_EXPENSE_ID, "Modificar Saldo", TxType.EXPENSE, "±", 0xFFDC2626, hidden = true)
+        Category(ADJUST_CATEGORY_EXPENSE_ID, "Modificar Saldo", TxType.EXPENSE, "tune", 0xFFDC2626, hidden = true)
     }
 
-// Símbolos disponibles para las categorías (sin emojis de color).
-val CATEGORY_SYMBOLS = listOf(
-    "€", "$", "£", "¥", "＋", "−", "±", "%",
-    "●", "○", "◆", "◇", "■", "□", "▲", "▼",
-    "★", "☆", "♥", "♡", "✓", "✗", "?", "!",
-    "◉", "◎", "⌂", "☰", "⚙", "☼", "♪", "✎",
-    "→", "←", "↕", "⇄", "∞", "@", "#", "&",
-)
-
-// Convierte los emojis antiguos de las categorías por defecto en símbolos.
-fun symbolForEmoji(value: String): String = when (value.trim()) {
-    "🍽️", "🍽" -> "◉"
-    "🚌" -> "→"
-    "🎬" -> "♪"
-    "🛍️", "🛍" -> "◆"
-    "🏠" -> "⌂"
-    "💊" -> "＋"
-    "📦" -> "●"
-    "💼" -> "★"
-    "💰" -> "€"
-    "➕" -> "＋"
-    "⚖️", "⚖" -> "±"
-    "🏷️", "🏷" -> "●"
-    "❓" -> "?"
-    "🔄" -> "⇄"
-    else -> value
-}
-
+// El campo emoji guarda la clave de un icono plano (ver ui/Icons.kt).
 fun defaultCategories(): List<Category> = listOf(
-    Category(1L, "Comida", TxType.EXPENSE, "◉", 0xFFEF4444),
-    Category(2L, "Transporte", TxType.EXPENSE, "→", 0xFFF59E0B),
-    Category(3L, "Ocio", TxType.EXPENSE, "♪", 0xFF8B5CF6),
-    Category(4L, "Compras", TxType.EXPENSE, "◆", 0xFFEC4899),
-    Category(5L, "Casa", TxType.EXPENSE, "⌂", 0xFF0EA5E9),
-    Category(6L, "Salud", TxType.EXPENSE, "＋", 0xFF10B981),
-    Category(7L, "Otros", TxType.EXPENSE, "●", 0xFF64748B),
-    Category(8L, "Nómina", TxType.INCOME, "★", 0xFF16A34A),
-    Category(9L, "Ventas", TxType.INCOME, "€", 0xFF0D9488),
-    Category(10L, "Otros ingresos", TxType.INCOME, "＋", 0xFF22C55E),
+    Category(1L, "Comida", TxType.EXPENSE, "restaurant", 0xFFEF4444),
+    Category(2L, "Transporte", TxType.EXPENSE, "transport", 0xFFF59E0B),
+    Category(3L, "Ocio", TxType.EXPENSE, "leisure", 0xFF8B5CF6),
+    Category(4L, "Compras", TxType.EXPENSE, "shopping", 0xFFEC4899),
+    Category(5L, "Casa", TxType.EXPENSE, "home", 0xFF0EA5E9),
+    Category(6L, "Salud", TxType.EXPENSE, "health", 0xFF10B981),
+    Category(7L, "Otros", TxType.EXPENSE, "other", 0xFF64748B),
+    Category(8L, "Nómina", TxType.INCOME, "work", 0xFF16A34A),
+    Category(9L, "Ventas", TxType.INCOME, "payments", 0xFF0D9488),
+    Category(10L, "Otros ingresos", TxType.INCOME, "savings", 0xFF22C55E),
     adjustmentCategory(TxType.INCOME),
     adjustmentCategory(TxType.EXPENSE),
 )

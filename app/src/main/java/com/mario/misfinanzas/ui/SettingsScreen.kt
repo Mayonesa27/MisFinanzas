@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -266,7 +267,12 @@ fun SettingsScreen(onBack: () -> Unit) {
                                 .background(Color(category.color).copy(alpha = 0.15f)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(category.emoji, fontSize = 15.sp)
+                            Icon(
+                                categoryIcon(category.emoji),
+                                contentDescription = null,
+                                tint = Color(category.color),
+                                modifier = Modifier.size(17.dp),
+                            )
                         }
                         Spacer(Modifier.width(10.dp))
                         Text(category.name, fontSize = 13.sp, modifier = Modifier.weight(1f))
@@ -316,10 +322,13 @@ fun SettingsScreen(onBack: () -> Unit) {
                                 .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = if (category != null) "${category.emoji} " else "Σ ",
-                                fontSize = 15.sp,
+                            Icon(
+                                imageVector = if (category != null) categoryIcon(category.emoji) else Icons.Default.Savings,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
                             )
+                            Spacer(Modifier.width(8.dp))
                             Text(
                                 text = category?.name ?: "Total mensual",
                                 fontSize = 13.sp,
@@ -487,7 +496,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             Text("Acerca de", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(4.dp))
             Text(
-                text = "Mis Finanzas 1.7.2 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
+                text = "Mis Finanzas 1.7.3 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -655,7 +664,7 @@ private fun CategoryDialog(existing: Category?, onDismiss: () -> Unit) {
     val data = Repo.data
     var type by remember { mutableStateOf(existing?.type ?: TxType.EXPENSE) }
     var name by remember { mutableStateOf(existing?.name ?: "") }
-    var emoji by remember { mutableStateOf(symbolForEmoji(existing?.emoji ?: "●")) }
+    var emoji by remember { mutableStateOf(existing?.emoji ?: "other") }
     var color by remember { mutableStateOf(existing?.color ?: CategoryPalette.first()) }
     var error by remember { mutableStateOf<String?>(null) }
     var showPicker by remember { mutableStateOf(false) }
@@ -692,7 +701,7 @@ private fun CategoryDialog(existing: Category?, onDismiss: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text("Símbolo", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Icono", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(
                         onClick = { showPicker = true },
@@ -702,7 +711,12 @@ private fun CategoryDialog(existing: Category?, onDismiss: () -> Unit) {
                         modifier = Modifier.size(52.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text(emoji, fontSize = 22.sp)
+                            Icon(
+                                categoryIcon(emoji),
+                                contentDescription = "Elegir icono",
+                                tint = Color(color),
+                                modifier = Modifier.size(26.dp),
+                            )
                         }
                     }
                     OutlinedTextField(
@@ -740,7 +754,7 @@ private fun CategoryDialog(existing: Category?, onDismiss: () -> Unit) {
                 }
                 if (existing != null && inUse) {
                     Text(
-                        text = "En uso: no se puede eliminar. Puedes cambiar el nombre, el símbolo o el color.",
+                        text = "En uso: no se puede eliminar. Puedes cambiar el nombre, el icono o el color.",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -760,7 +774,7 @@ private fun CategoryDialog(existing: Category?, onDismiss: () -> Unit) {
                             id = existing?.id ?: 0L,
                             name = name.trim(),
                             type = existing?.type ?: type,
-                            emoji = emoji.ifBlank { "●" },
+                            emoji = emoji.ifBlank { "other" },
                             color = color,
                         )
                     )
@@ -786,8 +800,9 @@ private fun CategoryDialog(existing: Category?, onDismiss: () -> Unit) {
     )
 
     if (showPicker) {
-        SymbolPickerDialog(
+        IconPickerDialog(
             current = emoji,
+            tint = Color(color),
             onSelect = { emoji = it; showPicker = false },
             onDismiss = { showPicker = false },
         )
@@ -795,25 +810,26 @@ private fun CategoryDialog(existing: Category?, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun SymbolPickerDialog(
+private fun IconPickerDialog(
     current: String,
+    tint: Color,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("Elige un símbolo", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text("Elige un icono", fontWeight = FontWeight.Bold, fontSize = 18.sp)
         },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                CATEGORY_SYMBOLS.chunked(6).forEach { rowItems ->
+                CATEGORY_ICON_KEYS.chunked(6).forEach { rowItems ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        rowItems.forEach { symbol ->
-                            val selected = symbol == current
+                        rowItems.forEach { key ->
+                            val selected = key == current
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
@@ -822,10 +838,15 @@ private fun SymbolPickerDialog(
                                         if (selected) MaterialTheme.colorScheme.primaryContainer
                                         else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
                                     )
-                                    .clickable { onSelect(symbol) },
+                                    .clickable { onSelect(key) },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(symbol, fontSize = 18.sp)
+                                Icon(
+                                    categoryIcon(key),
+                                    contentDescription = null,
+                                    tint = tint,
+                                    modifier = Modifier.size(22.dp),
+                                )
                             }
                         }
                     }
@@ -838,16 +859,20 @@ private fun SymbolPickerDialog(
     )
 }
 
-private data class BudgetTarget(val categoryId: Long?, val label: String)
+private data class BudgetTarget(
+    val categoryId: Long?,
+    val label: String,
+    val icon: ImageVector,
+)
 
 @Composable
 private fun BudgetDialog(existing: Budget?, onDismiss: () -> Unit) {
     val data = Repo.data
-    val targets = listOf(BudgetTarget(null, "Total (todos los gastos)")) +
+    val targets = listOf(BudgetTarget(null, "Total (todos los gastos)", Icons.Default.Savings)) +
         data.categories
             .filter { it.type == TxType.EXPENSE && !it.hidden }
             .sortedBy { it.name.lowercase() }
-            .map { BudgetTarget(it.id, "${it.emoji} ${it.name}") }
+            .map { BudgetTarget(it.id, it.name, categoryIcon(it.emoji)) }
 
     var targetId by remember { mutableStateOf(existing?.categoryId) }
     var amount by remember { mutableStateOf(existing?.amount?.let { fmtInput(it) } ?: "") }
@@ -871,6 +896,7 @@ private fun BudgetDialog(existing: Budget?, onDismiss: () -> Unit) {
                     items = targets,
                     selected = selectedTarget,
                     itemLabel = { it.label },
+                    itemIcon = { it.icon },
                     onSelect = { targetId = it.categoryId },
                 )
                 OutlinedTextField(

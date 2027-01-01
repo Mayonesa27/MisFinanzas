@@ -302,13 +302,24 @@ private fun CategoryStatsCard(
                                     .background(Color(category?.color ?: 0xFF64748B))
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = "${category?.emoji ?: "●"} ${category?.name ?: "Otros"}",
-                                fontSize = 11.sp,
+                            Row(
                                 modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    categoryIcon(category?.emoji ?: "other"),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = category?.name ?: "Otros",
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                             Text(
                                 text = "$percent%",
                                 fontSize = 10.sp,
@@ -328,7 +339,7 @@ private fun CategoryStatsCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "${category?.emoji ?: "●"} ${category?.name ?: "Sin categoría"}",
+                        text = category?.name ?: "Sin categoría",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.weight(1f),

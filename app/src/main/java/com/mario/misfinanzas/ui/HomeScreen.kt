@@ -186,14 +186,25 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "${category?.emoji ?: "●"} ${category?.name ?: "Categoría"}",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
+                        Row(
                             modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                categoryIcon(category?.emoji ?: "other"),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = category?.name ?: "Categoría",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         Text(
                             text = "${fmtMoney(spent)} / ${fmtMoney(b.amount)}",
                             fontSize = 11.sp,
@@ -239,13 +250,24 @@ fun HomeScreen(
                                         .background(Color(category?.color ?: 0xFF64748B))
                                 )
                                 Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = "${category?.emoji ?: "●"} ${category?.name ?: "Otros"}",
-                                    fontSize = 11.sp,
+                                Row(
                                     modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        categoryIcon(category?.emoji ?: "other"),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        text = category?.name ?: "Otros",
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                                 Text(
                                     text = "${fmtMoney(amount)} · ${percent.toInt()}%",
                                     fontSize = 10.sp,

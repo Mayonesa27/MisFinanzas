@@ -57,6 +57,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -71,7 +72,6 @@ import com.mario.misfinanzas.data.Txn
 import com.mario.misfinanzas.data.TxType
 import com.mario.misfinanzas.data.formatDate
 import com.mario.misfinanzas.data.fmtMoney
-import com.mario.misfinanzas.data.symbolForEmoji
 import java.time.LocalDate
 
 @Composable
@@ -273,6 +273,7 @@ fun <T> DropdownField(
     modifier: Modifier = Modifier,
     placeholder: String = "Selecciona",
     itemColor: ((T) -> Color)? = null,
+    itemIcon: ((T) -> ImageVector)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val fieldShape = RoundedCornerShape(14.dp)
@@ -297,6 +298,15 @@ fun <T> DropdownField(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (selected != null && itemIcon != null) {
+                        Icon(
+                            imageVector = itemIcon.invoke(selected),
+                            contentDescription = null,
+                            tint = itemColor?.invoke(selected) ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Text(
                         text = selected?.let(itemLabel) ?: placeholder,
                         modifier = Modifier.weight(1f),
@@ -322,11 +332,22 @@ fun <T> DropdownField(
                 items.forEach { item ->
                     DropdownMenuItem(
                         text = {
-                            Text(
-                                text = itemLabel(item),
-                                fontSize = 14.sp,
-                                color = itemColor?.invoke(item) ?: Color.Unspecified,
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (itemIcon != null) {
+                                    Icon(
+                                        imageVector = itemIcon.invoke(item),
+                                        contentDescription = null,
+                                        tint = itemColor?.invoke(item) ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                Text(
+                                    text = itemLabel(item),
+                                    fontSize = 14.sp,
+                                    color = itemColor?.invoke(item) ?: Color.Unspecified,
+                                )
+                            }
                         },
                         onClick = {
                             expanded = false
@@ -498,7 +519,7 @@ fun TxnRow(
     val account = data.accounts.find { it.id == txn.accountId }
     val destination = data.accounts.find { it.id == txn.toAccountId }
     val isTransfer = txn.type == TxType.TRANSFER
-    val emoji = if (isTransfer) "⇄" else symbolForEmoji(category?.emoji ?: "?")
+    val icon = if (isTransfer) categoryIcon("swap") else categoryIcon(category?.emoji ?: "other")
     val accent = when (txn.type) {
         TxType.EXPENSE -> Color(category?.color ?: 0xFFDC2626)
         TxType.INCOME -> Color(category?.color ?: 0xFF16A34A)
@@ -535,7 +556,7 @@ fun TxnRow(
                 .background(accent.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(emoji, fontSize = 18.sp)
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
