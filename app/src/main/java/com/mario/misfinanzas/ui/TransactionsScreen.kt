@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -69,6 +70,7 @@ fun TransactionsScreen(
     var accountFilter by rememberSaveable { mutableStateOf(0L) }
     var showHidden by rememberSaveable { mutableStateOf(false) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
     var hidingTxn by remember { mutableStateOf<Txn?>(null) }
 
     val periodTx = periodTransactions(data, period)
@@ -106,6 +108,13 @@ fun TransactionsScreen(
             DetailHeader(
                 title = "Movimientos",
                 actions = {
+                    IconButton(onClick = { showFilters = !showFilters }) {
+                        Icon(
+                            imageVector = Icons.Default.FilterAlt,
+                            contentDescription = if (showFilters) "Ocultar filtros" else "Filtros",
+                            tint = if (showFilters) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     IconButton(onClick = {
                         showSearch = !showSearch
                         if (!showSearch) query = ""
@@ -138,6 +147,7 @@ fun TransactionsScreen(
             val periodLabels = PeriodType.entries.map { it.label }
             val typeLabels = listOf("Todos", "Gastos", "Ingresos", "Transferencias")
             val accountOptions = listOf(0L to "Todas") + data.accounts.map { it.id to it.name }
+            if (showFilters) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -172,6 +182,7 @@ fun TransactionsScreen(
                     modifier = Modifier.weight(1f),
                     compact = true,
                 )
+            }
             }
             PeriodNavigator(period = period, onChange = onPeriodChange, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
@@ -394,13 +405,7 @@ fun TransactionEditorScreen(existing: Txn?, onDismiss: () -> Unit) {
                         )
                         DateField(date = date, onChange = { date = it })
                     }
-                    OutlinedTextField(
-                        value = note,
-                        onValueChange = { note = it },
-                        label = { Text("Nota (opcional)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                                            NoteField(value = note, onValueChange = { note = it })
                     if (error != null) {
                         Text(error!!, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                     }

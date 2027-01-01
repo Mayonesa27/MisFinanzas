@@ -101,6 +101,34 @@ data class Interest(
     val note: String = "",
 )
 
+enum class RepeatType(val label: String) {
+    DAILY("Cada día"),
+    WEEKLY("Cada semana"),
+    MONTHLY("Cada mes"),
+    YEARLY("Cada año"),
+}
+
+fun LocalDate.nextRepeat(repeat: RepeatType): LocalDate = when (repeat) {
+    RepeatType.DAILY -> plusDays(1)
+    RepeatType.WEEKLY -> plusWeeks(1)
+    RepeatType.MONTHLY -> plusMonths(1)
+    RepeatType.YEARLY -> plusYears(1)
+}
+
+// Gasto o ingreso fijo que se repite y crea movimientos solo.
+data class Recurring(
+    val id: Long = 0L,
+    val type: TxType,
+    val amount: Double,
+    val accountId: Long,
+    val categoryId: Long? = null,
+    val note: String = "",
+    val startDate: LocalDate,
+    val repeat: RepeatType = RepeatType.MONTHLY,
+    val lastApplied: LocalDate? = null,
+    val active: Boolean = true,
+)
+
 data class AppData(
     val accounts: List<Account> = defaultAccounts(),
     val categories: List<Category> = defaultCategories(),
@@ -111,6 +139,7 @@ data class AppData(
     val sells: List<Sell> = emptyList(),
     val dividends: List<Dividend> = emptyList(),
     val interests: List<Interest> = emptyList(),
+    val recurrings: List<Recurring> = emptyList(),
 )
 
 fun defaultAccounts(): List<Account> = listOf(
@@ -402,6 +431,27 @@ fun investmentTotals(data: AppData, year: Int? = null): InvTotals {
         comisionesCV = comisionesCV,
     )
 }
+
+/** Notas ya usadas para autocompletar. Si no se escribe nada, las 5 últimas. */
+fun noteSuggestions(data: AppData, query: String, limit: Int = 6): List<String> {
+    val dated = buildList {
+        data.transactions.forEach { if (it.note.isNotBlank()) add(it.date to it.note.trim()) }
+        data.interests.forEach { if (it.note.isNotBlank()) add(it.date to it.note.trim()) }
+        data.buys.forEach { if (it.note.isNotBlank()) add(it.date to it.note.trim()) }
+        data.sells.forEach { if (it.note.isNotBlank()) add(it.date to it.note.trim()) }
+        data.dividends.forEach { if (it.note.isNotBlank()) add(it.date to it.note.trim()) }
+        data.recurrings.forEach { if (it.note.isNotBlank()) add(it.startDate to it.note.trim()) }
+    }.sortedByDescending { it.first }
+    val notes = dated.map { it.second }.distinct()
+    val q = query.trim().lowercase()
+    if (q.isEmpty()) return notes.take(5)
+    val starts = notes.filter { it.lowercase().startsWith(q) }
+    val contains = notes.filter { !it.lowercase().startsWith(q) && it.lowercase().contains(q) }
+    return (starts + contains).take(limit)
+}
+
+/** Próxima fecha en que se creará el movimiento de un fijo. */
+fun Recurring.nextDate(): LocalDate = lastApplied?.nextRepeat(repeat) ?: startDate
 
 /** Años con alguna operación de cartera o interés, de más nuevo a más antiguo. */
 fun investmentYears(data: AppData): List<Int> {

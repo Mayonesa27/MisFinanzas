@@ -41,10 +41,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -68,10 +71,12 @@ import androidx.compose.ui.unit.sp
 import com.mario.misfinanzas.data.AppData
 import com.mario.misfinanzas.data.Period
 import com.mario.misfinanzas.data.PeriodType
+import com.mario.misfinanzas.data.Repo
 import com.mario.misfinanzas.data.Txn
 import com.mario.misfinanzas.data.TxType
 import com.mario.misfinanzas.data.formatDate
 import com.mario.misfinanzas.data.fmtMoney
+import com.mario.misfinanzas.data.noteSuggestions
 import java.time.LocalDate
 
 @Composable
@@ -687,5 +692,54 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         shape = RoundedCornerShape(12.dp),
     ) {
         Text(text, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+fun NoteField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "Nota (opcional)",
+) {
+    val data = Repo.data
+    var focused by remember { mutableStateOf(false) }
+    var suppress by remember { mutableStateOf(false) }
+    val suggestions = noteSuggestions(data, value).filter { !it.equals(value.trim(), ignoreCase = true) }
+    var expanded by remember { mutableStateOf(false) }
+    LaunchedEffect(value, focused, suggestions) {
+        if (suppress) {
+            suppress = false
+            expanded = false
+        } else {
+            expanded = focused && suggestions.isNotEmpty()
+        }
+    }
+    Box(modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = { Text(label) },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { focused = it.isFocused },
+        )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = RoundedCornerShape(12.dp),
+        ) {
+            suggestions.forEach { suggestion ->
+                DropdownMenuItem(
+                    text = { Text(suggestion, fontSize = 14.sp) },
+                    onClick = {
+                        suppress = true
+                        expanded = false
+                        onValueChange(suggestion)
+                    },
+                )
+            }
+        }
     }
 }

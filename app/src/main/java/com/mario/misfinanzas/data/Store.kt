@@ -25,6 +25,7 @@ object Repo {
             AppData()
         }
         ready = true
+        applyRecurrings()
         save()
     }
 
@@ -51,6 +52,7 @@ object Repo {
             addAll(d.sells.map { it.id })
             addAll(d.dividends.map { it.id })
             addAll(d.interests.map { it.id })
+            addAll(d.recurrings.map { it.id })
         }
         return (ids.maxOrNull() ?: 0L) + 1L
     }
@@ -218,6 +220,67 @@ object Repo {
         set(data.copy(interests = data.interests.filter { it.id != id }))
     }
 
+    // ----- Movimientos fijos (gastos e ingresos que se repiten) -----
+    fun upsertRecurring(item: Recurring) {
+        val saved = if (item.id == 0L) item.copy(id = newId()) else item
+        val exists = data.recurrings.any { it.id == saved.id }
+        set(
+            data.copy(
+                recurrings = if (exists) data.recurrings.map { if (it.id == saved.id) saved else it }
+                else data.recurrings + saved
+            )
+        )
+        applyRecurrings()
+    }
+
+    fun deleteRecurring(id: Long) {
+        set(data.copy(recurrings = data.recurrings.filter { it.id != id }))
+    }
+
+    fun setRecurringActive(id: Long, active: Boolean) {
+        set(data.copy(recurrings = data.recurrings.map { if (it.id == id) it.copy(active = active) else it }))
+        if (active) applyRecurrings()
+    }
+
+    /** Crea los movimientos que falten de cada fijo hasta hoy. */
+    fun applyRecurrings() {
+        val today = LocalDate.now()
+        val newTxns = mutableListOf<Txn>()
+        var nextId = newId()
+        var changed = false
+        val updated = data.recurrings.map { r ->
+            if (!r.active || r.amount <= 0.0 || r.startDate.isAfter(today)) return@map r
+            var cursor = r.lastApplied?.nextRepeat(r.repeat) ?: r.startDate
+            var last = r.lastApplied
+            var guard = 0
+            while (!cursor.isAfter(today) && guard < 1000) {
+                newTxns.add(
+                    Txn(
+                        id = nextId++,
+                        type = r.type,
+                        amount = r.amount,
+                        accountId = r.accountId,
+                        categoryId = r.categoryId,
+                        date = cursor,
+                        note = r.note,
+                    )
+                )
+                last = cursor
+                cursor = cursor.nextRepeat(r.repeat)
+                guard++
+            }
+            if (last != r.lastApplied) {
+                changed = true
+                r.copy(lastApplied = last)
+            } else {
+                r
+            }
+        }
+        if (changed) {
+            set(data.copy(transactions = data.transactions + newTxns, recurrings = updated))
+        }
+    }
+
     // ----- Copia de seguridad -----
     fun exportJson(): String = encodeData(data)
 
@@ -334,6 +397,22 @@ fun encodeData(d: AppData): String {
                 put("perShare", dv.perShare)
                 put("taxes", dv.taxes)
                 put("note", dv.note)
+            })
+        }
+    })
+    root.put("recurrings", JSONArray().apply {
+        d.recurrings.forEach { r ->
+            put(JSONObject().apply {
+                put("id", r.id)
+                put("type", r.type.name)
+                put("amount", r.amount)
+                put("accountId", r.accountId)
+                if (r.categoryId != null) put("categoryId", r.categoryId)
+                put("note", r.note)
+                put("startDate", r.startDate.toString())
+                put("repeat", r.repeat.name)
+                if (r.lastApplied != null) put("lastApplied", r.lastApplied.toString())
+                put("active", r.active)
             })
         }
     })
@@ -495,6 +574,27 @@ fun decodeData(text: String): AppData? = runCatching {
         )
     }
 
+    val recurrings = mutableListOf<Recurring>()
+    val jre = root.optJSONArray("recurrings") ?: JSONArray()
+    for (i in 0 until jre.length()) {
+        val o = jre.getJSONObject(i)
+        val lastApplied = o.optString("lastApplied", "").takeIf { it.isNotBlank() }
+        recurrings.add(
+            Recurring(
+                id = o.getLong("id"),
+                type = runCatching { TxType.valueOf(o.optString("type", "EXPENSE")) }.getOrDefault(TxType.EXPENSE),
+                amount = o.optDouble("amount", 0.0),
+                accountId = o.getLong("accountId"),
+                categoryId = if (o.has("categoryId") && !o.isNull("categoryId")) o.getLong("categoryId") else null,
+                note = o.optString("note", ""),
+                startDate = LocalDate.parse(o.optString("startDate", LocalDate.now().toString())),
+                repeat = runCatching { RepeatType.valueOf(o.optString("repeat", "MONTHLY")) }.getOrDefault(RepeatType.MONTHLY),
+                lastApplied = lastApplied?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                active = o.optBoolean("active", true),
+            )
+        )
+    }
+
     AppData(
         accounts = accounts,
         categories = categories,
@@ -505,5 +605,6 @@ fun decodeData(text: String): AppData? = runCatching {
         sells = sells,
         dividends = dividends,
         interests = interests,
+        recurrings = recurrings,
     )
 }.getOrNull()

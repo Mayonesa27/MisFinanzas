@@ -17,8 +17,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,11 +52,20 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
+// Tonos fijos de los gráficos circulares: cálidos para gastos y fríos para ingresos.
+private val EXPENSE_CHART_COLORS = listOf(
+    0xFFEF4444, 0xFFF97316, 0xFFF59E0B, 0xFFFBBF24, 0xFFDC2626, 0xFFFB923C,
+)
+private val INCOME_CHART_COLORS = listOf(
+    0xFF16A34A, 0xFF2563EB, 0xFF10B981, 0xFF0EA5E9, 0xFF22C55E, 0xFF3B82F6,
+)
+
 @Composable
 fun StatsScreen(period: Period, onPeriodChange: (Period) -> Unit) {
     val data = Repo.data
     var typeFilter by rememberSaveable { mutableStateOf(0) }
     var accountFilter by rememberSaveable { mutableStateOf(0L) }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
 
     fun matches(t: Txn): Boolean {
         if (t.excludeFromTotals) return false
@@ -133,10 +145,22 @@ fun StatsScreen(period: Period, onPeriodChange: (Period) -> Unit) {
             .padding(top = 8.dp, bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        DetailHeader(title = "Estadísticas")
+        DetailHeader(
+            title = "Estadísticas",
+            actions = {
+                IconButton(onClick = { showFilters = !showFilters }) {
+                    Icon(
+                        imageVector = Icons.Default.FilterAlt,
+                        contentDescription = if (showFilters) "Ocultar filtros" else "Filtros",
+                        tint = if (showFilters) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+        )
         val periodLabels = PeriodType.entries.map { it.label }
         val typeLabels = listOf("Todos", "Gastos", "Ingresos", "Transferencias")
         val accountOptions = listOf(0L to "Todas") + data.accounts.map { it.id to it.name }
+        if (showFilters) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -171,6 +195,7 @@ fun StatsScreen(period: Period, onPeriodChange: (Period) -> Unit) {
                 modifier = Modifier.weight(1f),
                 compact = true,
             )
+        }
         }
         PeriodNavigator(period = period, onChange = onPeriodChange, modifier = Modifier.fillMaxWidth())
 
@@ -262,10 +287,15 @@ private fun CategoryStatsCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
+            val chartColors = if (transactions.firstOrNull()?.type == TxType.INCOME) {
+                INCOME_CHART_COLORS
+            } else {
+                EXPENSE_CHART_COLORS
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 DonutChart(
-                    entries = byCategory.take(6).map {
-                        Color(it.first?.color ?: 0xFF64748B) to it.second.toFloat()
+                    entries = byCategory.take(6).mapIndexed { index, item ->
+                        Color(chartColors[index % chartColors.size]) to item.second.toFloat()
                     },
                     modifier = Modifier.size(150.dp),
                     centerTitle = fmtMoney(total),
@@ -273,14 +303,14 @@ private fun CategoryStatsCard(
                 )
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    byCategory.take(6).forEach { (category, amount, _) ->
+                    byCategory.take(6).forEachIndexed { index, (category, amount, _) ->
                         val percent = if (total > 0) (amount / total * 100).toInt() else 0
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 Modifier
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(Color(category?.color ?: 0xFF64748B))
+                                    .background(Color(chartColors[index % chartColors.size]))
                             )
                             Spacer(Modifier.width(6.dp))
                             Row(

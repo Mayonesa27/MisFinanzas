@@ -31,7 +31,9 @@ import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Password
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -66,9 +68,10 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
     val data = Repo.data
     val context = LocalContext.current
+    var lastBackup by remember { mutableStateOf(AutoBackup.lastBackupDate(context)) }
 
     var categoryDialog by remember { mutableStateOf(false) }
     var editingCategory by remember { mutableStateOf<Category?>(null) }
@@ -347,6 +350,23 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
         }
 
+        // Movimientos fijos
+        SurfaceCard {
+            Text("Movimientos fijos", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(
+                text = "Gastos e ingresos que se repiten cada día, semana, mes o año.",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+            BackupRow(
+                icon = Icons.Default.Repeat,
+                title = "Gestionar fijos",
+                subtitle = "Añadir, editar o eliminar gastos e ingresos fijos",
+                onClick = onOpenRecurring,
+            )
+        }
+
         // Copia de seguridad
         SurfaceCard {
             Text("Copia de seguridad", fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -356,6 +376,23 @@ fun SettingsScreen(onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp),
             )
+            BackupRow(
+                icon = Icons.Default.Save,
+                title = "Copia automática semanal",
+                subtitle = lastBackup?.let {
+                    "Última: ${it.dayOfMonth}/${it.monthValue}/${it.year} · se guarda una cada semana en la carpeta copias de la app"
+                } ?: "Se guarda una copia cada semana en la carpeta copias de la app",
+                onClick = {
+                    val ok = AutoBackup.runNow(context)
+                    if (ok) lastBackup = AutoBackup.lastBackupDate(context)
+                    Toast.makeText(
+                        context,
+                        if (ok) "Copia guardada en la carpeta copias de la app" else "No se pudo guardar la copia",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                },
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             BackupRow(
                 icon = Icons.Default.FileDownload,
                 title = "Exportar copia (.json)",
@@ -496,7 +533,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             Text("Acerca de", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(4.dp))
             Text(
-                text = "Mis Finanzas 1.7.6 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
+                text = "Mis Finanzas 1.8.0 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

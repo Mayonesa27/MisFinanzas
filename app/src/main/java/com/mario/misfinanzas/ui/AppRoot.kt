@@ -41,6 +41,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.mario.misfinanzas.data.AppLock
 import com.mario.misfinanzas.data.AppSettings
+import com.mario.misfinanzas.data.AutoBackup
 import com.mario.misfinanzas.data.Period
 import com.mario.misfinanzas.data.PeriodType
 import com.mario.misfinanzas.data.UpdateChecker
@@ -60,6 +61,7 @@ private sealed interface SubScreen {
     data object Settings : SubScreen
     data class AssetDetail(val assetId: Long) : SubScreen
     data object Interests : SubScreen
+    data class Recurring(val editId: Long? = null, val fromSettings: Boolean = false) : SubScreen
 }
 
 @Composable
@@ -86,6 +88,10 @@ fun AppRoot() {
     val activity = remember(context) { context.findActivity() }
     val lifecycleOwner = remember(activity) { activity as? androidx.lifecycle.LifecycleOwner }
     val locked = AppSettings.hasPin && !AppLock.unlocked
+
+    LaunchedEffect(Unit) {
+        AutoBackup.runIfNeeded(context)
+    }
 
     LaunchedEffect(AppSettings.hasPin) {
         if (!AppSettings.hasPin) AppLock.unlocked = true
@@ -196,6 +202,8 @@ fun AppRoot() {
                         onAddTx = { editingTx = null; showTxDialog = true },
                         onEditTx = { editingTx = it; showTxDialog = true },
                         onSeeAll = { tabName = Tab.TX.name },
+                        onOpenRecurring = { sub = SubScreen.Recurring() },
+                        onEditRecurring = { id -> sub = SubScreen.Recurring(editId = id) },
                     )
                     Tab.TX -> TransactionsScreen(
                         period = period,
@@ -214,12 +222,19 @@ fun AppRoot() {
                         onOpenInterests = { sub = SubScreen.Interests },
                     )
                 }
-                SubScreen.Settings -> SettingsScreen(onBack = { sub = null })
+                SubScreen.Settings -> SettingsScreen(
+                    onBack = { sub = null },
+                    onOpenRecurring = { sub = SubScreen.Recurring(fromSettings = true) },
+                )
                 is SubScreen.AssetDetail -> AssetDetailScreen(
                     assetId = currentSub.assetId,
                     onBack = { sub = null },
                 )
                 SubScreen.Interests -> InterestsScreen(onBack = { sub = null })
+                is SubScreen.Recurring -> RecurringScreen(
+                    onBack = { sub = if (currentSub.fromSettings) SubScreen.Settings else null },
+                    editId = currentSub.editId,
+                )
             }
         }
     }

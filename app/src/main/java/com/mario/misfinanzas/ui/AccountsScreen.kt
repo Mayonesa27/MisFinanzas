@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -231,6 +232,7 @@ private fun AccountDetailScreen(
         periodAnchorStr = p.anchor.toString()
     }
     var typeFilter by rememberSaveable { mutableStateOf(0) }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var blockedDelete by remember { mutableStateOf(false) }
 
@@ -256,7 +258,27 @@ private fun AccountDetailScreen(
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
-            DetailHeader(title = account.name, onBack = onBack)
+            DetailHeader(
+                title = account.name,
+                onBack = onBack,
+                actions = {
+                    IconButton(onClick = { showFilters = !showFilters }) {
+                        Icon(
+                            imageVector = Icons.Default.FilterAlt,
+                            contentDescription = if (showFilters) "Ocultar filtros" else "Filtros",
+                            tint = if (showFilters) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = {
+                        if (inUse) blockedDelete = true else confirmDelete = true
+                    }) {
+                        Icon(Icons.Default.Delete, contentDescription = "Eliminar cuenta")
+                    }
+                    IconButton(onClick = { onEditAccount(account) }) {
+                        Icon(Icons.Default.Edit, contentDescription = "Editar cuenta")
+                    }
+                },
+            )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(bottom = 8.dp),
@@ -275,47 +297,33 @@ private fun AccountDetailScreen(
                 )
             }
             val typeLabels = listOf("Todos", "Gastos", "Ingresos", "Transferencias")
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                DropdownField(
-                    label = "Periodo",
-                    items = PeriodType.entries.map { it.label },
-                    selected = period.type.label,
-                    itemLabel = { it },
-                    onSelect = { label ->
-                        val type = PeriodType.entries.first { it.label == label }
-                        onPeriodChange(Period(type, period.anchor))
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                DropdownField(
-                    label = "Movimiento",
-                    items = typeLabels.indices.toList(),
-                    selected = typeFilter,
-                    itemLabel = { typeLabels[it] },
-                    onSelect = { typeFilter = it },
-                    modifier = Modifier.weight(1f),
-                )
-                Column(
-                    modifier = Modifier.padding(top = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+            if (showFilters) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = {
-                        if (inUse) blockedDelete = true else confirmDelete = true
-                    }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Eliminar cuenta")
-                    }
-                }
-                Column(
-                    modifier = Modifier.padding(top = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    IconButton(onClick = { onEditAccount(account) }) {
-                        Icon(Icons.Default.Edit, contentDescription = "Editar cuenta")
-                    }
+                    DropdownField(
+                        label = "Periodo",
+                        items = PeriodType.entries.map { it.label },
+                        selected = period.type.label,
+                        itemLabel = { it },
+                        onSelect = { label ->
+                            val type = PeriodType.entries.first { it.label == label }
+                            onPeriodChange(Period(type, period.anchor))
+                        },
+                        modifier = Modifier.weight(1f),
+                        compact = true,
+                    )
+                    DropdownField(
+                        label = "Movimiento",
+                        items = typeLabels.indices.toList(),
+                        selected = typeFilter,
+                        itemLabel = { typeLabels[it] },
+                        onSelect = { typeFilter = it },
+                        modifier = Modifier.weight(1f),
+                        compact = true,
+                    )
                 }
             }
             PeriodNavigator(period = period, onChange = onPeriodChange, modifier = Modifier.fillMaxWidth())

@@ -420,13 +420,7 @@ private fun BuyDialog(assetId: Long, existing: Buy?, onDismiss: () -> Unit) {
         NumberField(shares, { shares = it; error = null }, "Acciones")
         NumberField(price, { price = it; error = null }, "Precio por acción (€)")
         NumberField(taxes, { taxes = it; error = null }, "Impuestos / comisiones (€)")
-        OutlinedTextField(
-            value = note,
-            onValueChange = { note = it },
-            label = { Text("Nota (opcional)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
+                    NoteField(value = note, onValueChange = { note = it })
         if (validPreview) {
             PreviewBox("Importe: ${fmtMoney(previewAmount)} · Total neto: ${fmtMoney(previewNet)}")
         }
@@ -495,13 +489,7 @@ private fun SellDialog(assetId: Long, existing: Sell?, defaultShares: Double, on
         NumberField(shares, { shares = it; error = null }, "Acciones")
         NumberField(price, { price = it; error = null }, "Precio por acción (€)")
         NumberField(taxes, { taxes = it; error = null }, "Impuestos / comisiones (€)")
-        OutlinedTextField(
-            value = note,
-            onValueChange = { note = it },
-            label = { Text("Nota (opcional)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
+                    NoteField(value = note, onValueChange = { note = it })
         if (validPreview) {
             PreviewBox("Importe: ${fmtMoney(previewAmount)} · Total neto: ${fmtMoney(previewNet)}")
         }
@@ -570,13 +558,7 @@ private fun DividendDialog(assetId: Long, existing: Dividend?, defaultShares: Do
         NumberField(shares, { shares = it; error = null }, "Acciones")
         NumberField(perShare, { perShare = it; error = null }, "Dividendo por acción (€)")
         NumberField(taxes, { taxes = it; error = null }, "Impuestos (€)")
-        OutlinedTextField(
-            value = note,
-            onValueChange = { note = it },
-            label = { Text("Nota (opcional)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
+                    NoteField(value = note, onValueChange = { note = it })
         if (validPreview) {
             PreviewBox("Bruto: ${fmtMoney(previewGross)} · Total neto: ${fmtMoney(previewNet)}")
         }
@@ -634,31 +616,73 @@ fun InterestsScreen(onBack: () -> Unit) {
                 subtitle = "Añade los intereses que te pague el banco o la cuenta remunerada.",
             )
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                list.forEach { i ->
-                    SurfaceCard(
-                        modifier = Modifier.clickable { editing = i; showDialog = true },
-                        padding = 8.dp,
+            val byYear = list.groupBy { it.date.year }.toSortedMap(compareByDescending { it })
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                byYear.forEach { (year, items) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp)
+                            .padding(top = 6.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = formatShortDate(i.date) + if (i.note.isNotBlank()) " · ${i.note}" else "",
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = "Bruto ${fmtMoney(i.gross)} · Imp. ${fmtMoney(i.taxes)}",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Text(fmtMoney(i.net()), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = year.toString(),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "Neto ${fmtMoney(items.sumOf { it.net() })}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = IncomeGreen,
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.padding(horizontal = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        items.forEach { i ->
+                                    SurfaceCard(
+                                        modifier = Modifier.clickable { editing = i; showDialog = true },
+                                        padding = 8.dp,
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    text = formatShortDate(i.date) + if (i.note.isNotBlank()) " · ${i.note}" else "",
+                                                    fontSize = 10.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text("Bruto ", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text(
+                                                        text = fmtMoney(i.gross),
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = Color(0xFF2563EB),
+                                                    )
+                                                    Text(" · Impuesto ", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text(
+                                                        text = fmtMoney(i.taxes),
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = ExpenseRed,
+                                                    )
+                                                }
+                                            }
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(
+                                                text = fmtMoney(i.net()),
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = IncomeGreen,
+                                            )
+                                        }
+                                    }
                         }
                     }
                 }
@@ -718,13 +742,7 @@ private fun InterestDialog(existing: Interest?, onDismiss: () -> Unit) {
         }
         NumberField(gross, { gross = it; error = null }, "Importe bruto (€)")
         NumberField(taxes, { taxes = it; error = null }, "Impuestos (€)")
-        OutlinedTextField(
-            value = note,
-            onValueChange = { note = it },
-            label = { Text("Nota (opcional)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
+                    NoteField(value = note, onValueChange = { note = it })
         if (validPreview) {
             PreviewBox("Total neto: ${fmtMoney(previewNet)}")
         }

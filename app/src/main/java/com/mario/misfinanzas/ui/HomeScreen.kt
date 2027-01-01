@@ -39,8 +39,10 @@ import com.mario.misfinanzas.data.Period
 import com.mario.misfinanzas.data.PeriodType
 import com.mario.misfinanzas.data.Repo
 import com.mario.misfinanzas.data.Txn
+import com.mario.misfinanzas.data.nextDate
 import com.mario.misfinanzas.data.TxType
 import com.mario.misfinanzas.data.fmtMoney
+import com.mario.misfinanzas.data.formatShortDate
 import com.mario.misfinanzas.data.periodTransactions
 import com.mario.misfinanzas.data.sumExpense
 import com.mario.misfinanzas.data.sumIncome
@@ -54,6 +56,8 @@ fun HomeScreen(
     onAddTx: () -> Unit,
     onEditTx: (Txn) -> Unit,
     onSeeAll: () -> Unit,
+    onOpenRecurring: () -> Unit,
+    onEditRecurring: (Long) -> Unit,
 ) {
     val data = Repo.data
     val periodTx = periodTransactions(data, period)
@@ -275,6 +279,58 @@ fun HomeScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // Movimientos fijos
+        val recurrings = data.recurrings.sortedWith(compareBy({ !it.active }, { it.nextDate() }))
+        if (recurrings.isNotEmpty()) {
+            SurfaceCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Fijos", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onOpenRecurring) { Text("Ver todos") }
+                }
+                recurrings.take(5).forEach { r ->
+                    val category = data.categories.find { it.id == r.categoryId }
+                    val color = if (r.type == TxType.INCOME) IncomeGreen else ExpenseRed
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onEditRecurring(r.id) }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            categoryIcon(category?.emoji ?: "other"),
+                            contentDescription = null,
+                            tint = color,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = r.note.ifBlank { category?.name ?: "Fijo" },
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = r.repeat.label + " · próximo " + formatShortDate(r.nextDate()) +
+                                    if (r.active) "" else " · Pausado",
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            text = (if (r.type == TxType.INCOME) "+" else "−") + fmtMoney(r.amount),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (r.active) color else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
