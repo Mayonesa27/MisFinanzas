@@ -1,10 +1,12 @@
 package com.mario.misfinanzas.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,7 +25,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,13 +54,18 @@ import com.mario.misfinanzas.data.ACCOUNT_SECTIONS
 import com.mario.misfinanzas.data.ADJUST_CATEGORY_EXPENSE_ID
 import com.mario.misfinanzas.data.ADJUST_CATEGORY_INCOME_ID
 import com.mario.misfinanzas.data.Account
+import com.mario.misfinanzas.data.Period
+import com.mario.misfinanzas.data.PeriodType
 import com.mario.misfinanzas.data.Repo
 import com.mario.misfinanzas.data.Txn
 import com.mario.misfinanzas.data.TxType
 import com.mario.misfinanzas.data.accountBalance
 import com.mario.misfinanzas.data.fmtInput
 import com.mario.misfinanzas.data.fmtMoney
+import com.mario.misfinanzas.data.formatDay
 import com.mario.misfinanzas.data.parseNum
+import com.mario.misfinanzas.data.sumExpense
+import com.mario.misfinanzas.data.sumIncome
 import com.mario.misfinanzas.data.totalBalance
 import java.time.LocalDate
 import kotlin.math.abs
@@ -78,12 +91,26 @@ private data class PendingBalanceChange(
 )
 
 @Composable
-fun AccountsScreen() {
+fun AccountsScreen(onEditTx: (Txn) -> Unit) {
     val data = Repo.data
     var showDialog by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Account?>(null) }
     var showArchived by remember { mutableStateOf(false) }
     var pendingChange by remember { mutableStateOf<PendingBalanceChange?>(null) }
+    var selectedAccountId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    val selectedAccount = selectedAccountId?.let { id -> data.accounts.find { it.id == id } }
+
+    BackHandler(enabled = selectedAccount != null) { selectedAccountId = null }
+
+    if (selectedAccount != null) {
+        AccountDetailScreen(
+            account = selectedAccount,
+            onBack = { selectedAccountId = null },
+            onEditTx = onEditTx,
+        )
+        return
+    }
 
     val visible = data.accounts.filter { !it.archived }
     val archived = data.accounts.filter { it.archived }
@@ -143,7 +170,7 @@ fun AccountsScreen() {
                     AccountCard(
                         account = account,
                         balance = accountBalance(account, data),
-                        onClick = { editing = account; showDialog = true },
+                        onClick = { selectedAccountId = account.id },
                     )
                 }
             }
@@ -179,6 +206,181 @@ fun AccountsScreen() {
             accounts = archived,
             onRestore = { Repo.setAccountArchived(it.id, false) },
             onDismiss = { showArchived = false },
+        )
+    }
+}
+
+@Composable
+private fun AccountDetailScreen(
+    account: Account,
+    onBack: () -> Unit,
+    onEditTx: (Txn) -> Unit,
+) {
+    val data = Repo.data
+    var periodTypeName by rememberSaveable { mutableStateOf(PeriodType.MONTH.name) }
+    var periodAnchorStr by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    val period = Period(PeriodType.valueOf(periodTypeName), LocalDate.parse(periodAnchorStr))
+    val onPeriodChange: (Period) -> Unit = { p ->
+        periodTypeName = p.type.name
+        periodAnchorStr = p.anchor.toString()
+    }
+    var typeFilter by rememberSaveable { mutableStateOf(0) }
+    var showEdit by remember { mutableStateOf(false) }
+    var pendingChange by remember { mutableStateOf<PendingBalanceChange?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var blockedDelete by remember { mutableStateOf(false) }
+
+    val inUse = data.transactions.any { it.accountId == account.id || it.toAccountId == account.id }
+
+    val periodTx = data.transactions.filter {
+        period.contains(it.date) && (it.accountId == account.id || it.toAccountId == account.id)
+    }
+    val income = sumIncome(periodTx)
+    val expense = sumExpense(periodTx)
+
+    val filtered = periodTx.filter { t ->
+        when (typeFilter) {
+            0 -> true
+            1 -> t.type == TxType.EXPENSE
+            2 -> t.type == TxType.INCOME
+            else -> t.type == TxType.TRANSFER
+        }
+    }
+    val groups = filtered
+        .sortedWith(compareByDescending<Txn> { it.date }.thenByDescending { it.id })
+        .groupBy { it.date }
+
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
+            DetailHeader(title = account.name, onBack = onBack)
+            Text(
+                text = "${accountEmoji(account.section)} ${account.section} · Saldo ${fmtMoney(accountBalance(account, data))}",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            val typeLabels = listOf("Todos", "Gastos", "Ingresos", "Transferencias")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DropdownField(
+                    label = "Periodo",
+                    items = PeriodType.entries.map { it.label },
+                    selected = period.type.label,
+                    itemLabel = { it },
+                    onSelect = { label ->
+                        val type = PeriodType.entries.first { it.label == label }
+                        onPeriodChange(Period(type, period.anchor))
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                DropdownField(
+                    label = "Movimiento",
+                    items = typeLabels.indices.toList(),
+                    selected = typeFilter,
+                    itemLabel = { typeLabels[it] },
+                    onSelect = { typeFilter = it },
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = {
+                    if (inUse) blockedDelete = true else confirmDelete = true
+                }) {
+                    Icon(Icons.Default.Delete, contentDescription = "Eliminar cuenta")
+                }
+                IconButton(onClick = { showEdit = true }) {
+                    Icon(Icons.Default.Edit, contentDescription = "Editar cuenta")
+                }
+            }
+            PeriodNavigator(period = period, onChange = onPeriodChange, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Ingresos ${fmtMoney(income)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = IncomeGreen)
+                Text("Gastos ${fmtMoney(expense)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ExpenseRed)
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+
+        if (filtered.isEmpty()) {
+            EmptyState(
+                emoji = "🧾",
+                title = "Sin movimientos",
+                subtitle = "Esta cuenta no tiene movimientos con esos filtros.",
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
+            ) {
+                groups.forEach { (date, list) ->
+                    item(key = "day-$date") {
+                        val dayIncome = list.filter { it.type == TxType.INCOME && !it.excludeFromTotals }.sumOf { it.amount }
+                        val dayExpense = list.filter { it.type == TxType.EXPENSE && !it.excludeFromTotals }.sumOf { it.amount }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = formatDay(date),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (dayIncome > 0) {
+                                Text("+${fmtMoney(dayIncome)} ", fontSize = 11.sp, color = IncomeGreen)
+                            }
+                            if (dayExpense > 0) {
+                                Text("−${fmtMoney(dayExpense)}", fontSize = 11.sp, color = ExpenseRed)
+                            }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                    items(list, key = { it.id }) { txn ->
+                        TxnRow(data = data, txn = txn, onClick = onEditTx)
+                    }
+                }
+            }
+        }
+    }
+
+    if (showEdit) {
+        AccountDialog(
+            existing = account,
+            onDismiss = { showEdit = false },
+            onRequestBalanceChange = { acc, oldBalance, newBalance ->
+                pendingChange = PendingBalanceChange(acc, oldBalance, newBalance)
+            },
+        )
+    }
+
+    pendingChange?.let { change ->
+        BalanceChangeDialog(change = change, onDismiss = { pendingChange = null })
+    }
+
+    if (confirmDelete) {
+        ConfirmDialog(
+            title = "Eliminar cuenta",
+            text = "Se eliminará la cuenta «${account.name}». No se puede deshacer.",
+            confirmLabel = "Eliminar",
+            onConfirm = {
+                confirmDelete = false
+                Repo.deleteAccount(account.id)
+                onBack()
+            },
+            onDismiss = { confirmDelete = false },
+        )
+    }
+
+    if (blockedDelete) {
+        AlertDialog(
+            onDismissRequest = { blockedDelete = false },
+            title = { Text("No se puede eliminar", fontWeight = FontWeight.Bold) },
+            text = { Text("Esta cuenta tiene movimientos. Archívala si ya no la usas.") },
+            confirmButton = {
+                TextButton(onClick = { blockedDelete = false }) { Text("Entendido") }
+            },
         )
     }
 }

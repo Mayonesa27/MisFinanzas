@@ -191,7 +191,9 @@ fun AppRoot() {
                         period = period,
                         onPeriodChange = onPeriodChange,
                     )
-                    Tab.ACCOUNTS -> AccountsScreen()
+                    Tab.ACCOUNTS -> AccountsScreen(
+                        onEditTx = { editingTx = it; showTxDialog = true },
+                    )
                     Tab.INV -> InvestmentsScreen(
                         onOpenAsset = { sub = SubScreen.AssetDetail(it) },
                         onOpenInterests = { sub = SubScreen.Interests },

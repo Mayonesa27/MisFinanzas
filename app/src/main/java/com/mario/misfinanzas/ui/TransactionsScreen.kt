@@ -91,7 +91,7 @@ fun TransactionsScreen(
             category?.name?.lowercase()?.contains(q) == true ||
             account?.name?.lowercase()?.contains(q) == true ||
             destination?.name?.lowercase()?.contains(q) == true
-        typeOk && accountOk && textOk && (showHidden || !t.hidden)
+        typeOk && accountOk && textOk && (showHidden || !t.hidden) && !t.excludeFromTotals
     }
 
     val groups = filtered
