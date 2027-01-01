@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,39 +42,49 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mario.misfinanzas.data.ACCOUNT_SECTIONS
 import com.mario.misfinanzas.data.Account
 import com.mario.misfinanzas.data.Repo
+import com.mario.misfinanzas.data.Txn
+import com.mario.misfinanzas.data.TxType
 import com.mario.misfinanzas.data.accountBalance
 import com.mario.misfinanzas.data.fmtInput
 import com.mario.misfinanzas.data.fmtMoney
 import com.mario.misfinanzas.data.parseNum
 import com.mario.misfinanzas.data.totalBalance
+import java.time.LocalDate
+import kotlin.math.abs
 
-private val ACCOUNT_TYPES = listOf("Efectivo", "Banco", "Tarjeta", "Ahorro", "Inversión")
-
-fun accountEmoji(type: String): String = when (type) {
+fun accountEmoji(section: String): String = when (section) {
     "Efectivo" -> "💵"
-    "Banco" -> "🏦"
-    "Tarjeta" -> "💳"
-    "Ahorro" -> "🐷"
-    "Inversión" -> "📈"
+    "Bancos" -> "🏦"
+    "Inversiones" -> "📈"
     else -> "👛"
 }
 
-fun accountColor(type: String): Long = when (type) {
+fun accountColor(section: String): Long = when (section) {
     "Efectivo" -> 0xFF16A34A
-    "Banco" -> 0xFF2563EB
-    "Tarjeta" -> 0xFF8B5CF6
-    "Ahorro" -> 0xFF0D9488
-    "Inversión" -> 0xFFF59E0B
+    "Bancos" -> 0xFF2563EB
+    "Inversiones" -> 0xFFF59E0B
     else -> 0xFF0F766E
 }
+
+private data class PendingBalanceChange(
+    val account: Account,
+    val oldBalance: Double,
+    val newBalance: Double,
+)
 
 @Composable
 fun AccountsScreen() {
     val data = Repo.data
     var showDialog by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Account?>(null) }
+    var showArchived by remember { mutableStateOf(false) }
+    var pendingChange by remember { mutableStateOf<PendingBalanceChange?>(null) }
+
+    val visible = data.accounts.filter { !it.archived }
+    val archived = data.accounts.filter { it.archived }
 
     Column(
         modifier = Modifier
@@ -86,6 +97,9 @@ fun AccountsScreen() {
         DetailHeader(
             title = "Cuentas",
             actions = {
+                IconButton(onClick = { showArchived = true }) {
+                    Icon(Icons.Default.Archive, contentDescription = "Cuentas archivadas")
+                }
                 IconButton(onClick = { editing = null; showDialog = true }) {
                     Icon(Icons.Default.Add, contentDescription = "Nueva cuenta")
                 }
@@ -104,22 +118,36 @@ fun AccountsScreen() {
                 Text(fmtMoney(totalBalance(data)), fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "${data.accounts.size} ${if (data.accounts.size == 1) "cuenta" else "cuentas"}",
+                    text = "${visible.size} ${if (visible.size == 1) "cuenta" else "cuentas"}",
                     fontSize = 12.sp,
                     color = Color.White.copy(alpha = 0.85f),
                 )
             }
         }
 
-        data.accounts.forEach { account ->
-            AccountCard(
-                account = account,
-                balance = accountBalance(account, data),
-                onClick = { editing = account; showDialog = true },
-            )
+        ACCOUNT_SECTIONS.forEach { section ->
+            val list = visible
+                .filter { it.section == section }
+                .sortedBy { it.name.lowercase() }
+            if (list.isNotEmpty()) {
+                Text(
+                    text = section,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                list.forEach { account ->
+                    AccountCard(
+                        account = account,
+                        balance = accountBalance(account, data),
+                        onClick = { editing = account; showDialog = true },
+                    )
+                }
+            }
         }
 
-        if (data.accounts.isEmpty()) {
+        if (visible.isEmpty()) {
             EmptyState("👛", "Sin cuentas", "Añade una cuenta para empezar a registrar movimientos.")
         }
 
@@ -131,7 +159,25 @@ fun AccountsScreen() {
     }
 
     if (showDialog) {
-        AccountDialog(existing = editing, onDismiss = { showDialog = false })
+        AccountDialog(
+            existing = editing,
+            onDismiss = { showDialog = false },
+            onRequestBalanceChange = { account, oldBalance, newBalance ->
+                pendingChange = PendingBalanceChange(account, oldBalance, newBalance)
+            },
+        )
+    }
+
+    pendingChange?.let { change ->
+        BalanceChangeDialog(change = change, onDismiss = { pendingChange = null })
+    }
+
+    if (showArchived) {
+        ArchivedAccountsDialog(
+            accounts = archived,
+            onRestore = { Repo.setAccountArchived(it.id, false) },
+            onDismiss = { showArchived = false },
+        )
     }
 }
 
@@ -146,13 +192,13 @@ private fun AccountCard(account: Account, balance: Double, onClick: () -> Unit) 
                     .background(Color(account.color).copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(accountEmoji(account.type), fontSize = 20.sp)
+                Text(accountEmoji(account.section), fontSize = 20.sp)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(account.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    text = account.type,
+                    text = account.section,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -168,11 +214,16 @@ private fun AccountCard(account: Account, balance: Double, onClick: () -> Unit) 
 }
 
 @Composable
-private fun AccountDialog(existing: Account?, onDismiss: () -> Unit) {
+private fun AccountDialog(
+    existing: Account?,
+    onDismiss: () -> Unit,
+    onRequestBalanceChange: (Account, Double, Double) -> Unit,
+) {
     val data = Repo.data
     var name by remember { mutableStateOf(existing?.name ?: "") }
-    var type by remember { mutableStateOf(existing?.type ?: "Efectivo") }
-    var initial by remember { mutableStateOf(existing?.initialBalance?.let { fmtInput(it) } ?: "") }
+    var section by remember { mutableStateOf(existing?.section ?: "Efectivo") }
+    val currentBalance = existing?.let { accountBalance(it, data) } ?: 0.0
+    var balance by remember { mutableStateOf(if (existing != null) fmtInput(currentBalance) else "") }
     var error by remember { mutableStateOf<String?>(null) }
 
     val inUse = existing != null && data.transactions.any {
@@ -198,16 +249,16 @@ private fun AccountDialog(existing: Account?, onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 DropdownField(
-                    label = "Tipo",
-                    items = ACCOUNT_TYPES,
-                    selected = type,
+                    label = "Sección",
+                    items = ACCOUNT_SECTIONS,
+                    selected = section,
                     itemLabel = { "${accountEmoji(it)} $it" },
-                    onSelect = { type = it },
+                    onSelect = { section = it },
                 )
                 OutlinedTextField(
-                    value = initial,
-                    onValueChange = { initial = it; error = null },
-                    label = { Text("Saldo inicial (€)") },
+                    value = balance,
+                    onValueChange = { balance = it; error = null },
+                    label = { Text(if (existing == null) "Saldo inicial (€)" else "Saldo actual (€)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -226,20 +277,36 @@ private fun AccountDialog(existing: Account?, onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = {
-                val initialValue = if (initial.isBlank()) 0.0 else parseNum(initial)
+                val value = if (balance.isBlank()) 0.0 else parseNum(balance)
                 when {
                     name.isBlank() -> error = "Escribe un nombre."
-                    initialValue == null -> error = "Saldo inicial no válido."
+                    value == null -> error = "Saldo no válido."
                     else -> {
-                        val saved = Account(
-                            id = existing?.id ?: 0L,
-                            name = name.trim(),
-                            type = type,
-                            initialBalance = initialValue,
-                            color = accountColor(type),
-                        )
-                        Repo.upsertAccount(saved)
-                        onDismiss()
+                        if (existing == null) {
+                            Repo.upsertAccount(
+                                Account(
+                                    id = 0L,
+                                    name = name.trim(),
+                                    type = section,
+                                    initialBalance = value,
+                                    color = accountColor(section),
+                                    section = section,
+                                )
+                            )
+                            onDismiss()
+                        } else {
+                            val updated = existing.copy(
+                                name = name.trim(),
+                                type = section,
+                                color = accountColor(section),
+                                section = section,
+                            )
+                            Repo.upsertAccount(updated)
+                            if (value != currentBalance) {
+                                onRequestBalanceChange(updated, currentBalance, value)
+                            }
+                            onDismiss()
+                        }
                     }
                 }
             }) {
@@ -248,6 +315,14 @@ private fun AccountDialog(existing: Account?, onDismiss: () -> Unit) {
         },
         dismissButton = {
             Row {
+                if (existing != null) {
+                    TextButton(onClick = {
+                        Repo.setAccountArchived(existing.id, true)
+                        onDismiss()
+                    }) {
+                        Text("Archivar")
+                    }
+                }
                 if (existing != null && !inUse) {
                     TextButton(onClick = {
                         Repo.deleteAccount(existing.id)
@@ -258,6 +333,150 @@ private fun AccountDialog(existing: Account?, onDismiss: () -> Unit) {
                 }
                 TextButton(onClick = onDismiss) { Text("Cancelar") }
             }
+        },
+    )
+}
+
+@Composable
+private fun BalanceChangeDialog(change: PendingBalanceChange, onDismiss: () -> Unit) {
+    val data = Repo.data
+    val diff = change.newBalance - change.oldBalance
+    val isIncrease = diff > 0
+    val amount = abs(diff)
+    val targetType = if (isIncrease) TxType.INCOME else TxType.EXPENSE
+    var choice by remember { mutableStateOf(-1) } // 0 = Sí, 1 = No
+    var categoryId by remember { mutableStateOf<Long?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("Cambio de saldo", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "${change.account.name}: ${fmtMoney(change.oldBalance)} → ${fmtMoney(change.newBalance)}",
+                    fontSize = 13.sp,
+                )
+                Text(
+                    text = "¿Quieres registrar el cambio como un movimiento?",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                PillSelector(
+                    options = listOf("Sí", "No"),
+                    selectedIndex = choice,
+                    onSelect = { choice = it; error = null },
+                )
+                if (choice == 0) {
+                    val categories = data.categories.filter { it.type == targetType }
+                    DropdownField(
+                        label = if (isIncrease) "Categoría (ingreso)" else "Categoría (gasto)",
+                        items = categories,
+                        selected = categories.find { it.id == categoryId },
+                        itemLabel = { "${it.emoji} ${it.name}" },
+                        onSelect = { categoryId = it.id },
+                    )
+                } else if (choice == 1) {
+                    Text(
+                        text = "Solo se actualizará el saldo, sin registrar ningún movimiento.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (error != null) {
+                    Text(error!!, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                when (choice) {
+                    0 -> {
+                        if (categoryId == null) {
+                            error = "Elige una categoría."
+                        } else {
+                            Repo.upsertTxn(
+                                Txn(
+                                    id = 0L,
+                                    type = targetType,
+                                    amount = amount,
+                                    accountId = change.account.id,
+                                    categoryId = categoryId,
+                                    date = LocalDate.now(),
+                                    note = "Ajuste de saldo",
+                                )
+                            )
+                            onDismiss()
+                        }
+                    }
+                    1 -> {
+                        val netEffect = change.oldBalance - change.account.initialBalance
+                        Repo.upsertAccount(
+                            change.account.copy(initialBalance = change.newBalance - netEffect)
+                        )
+                        onDismiss()
+                    }
+                    else -> error = "Elige Sí o No."
+                }
+            }) {
+                Text(
+                    text = if (choice == 1) "Actualizar saldo" else "Guardar",
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        },
+    )
+}
+
+@Composable
+private fun ArchivedAccountsDialog(
+    accounts: List<Account>,
+    onRestore: (Account) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val data = Repo.data
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("Cuentas archivadas", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (accounts.isEmpty()) {
+                    Text(
+                        text = "No hay cuentas archivadas.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    accounts.forEach { account ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(account.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = "${accountEmoji(account.section)} ${account.section} · ${fmtMoney(accountBalance(account, data))}",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TextButton(onClick = { onRestore(account) }) {
+                                Text("Restaurar")
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Cerrar") }
         },
     )
 }

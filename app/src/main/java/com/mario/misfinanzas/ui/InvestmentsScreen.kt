@@ -76,32 +76,90 @@ fun InvestmentsScreen(
             )
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("Total compras", fmtMoney(totals.compras), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                StatTile("Total ventas", fmtMoney(totals.ventas), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    StatTile(
+                        "Total compras",
+                        fmtMoney(totals.compras),
+                        MaterialTheme.colorScheme.onSurface,
+                        Modifier.fillMaxWidth(),
+                    )
+                    StatTile(
+                        "Total dividendos",
+                        fmtMoney(totals.dividendos),
+                        IncomeGreen,
+                        Modifier.fillMaxWidth(),
+                    )
+                    StatTile(
+                        "Total intereses",
+                        fmtMoney(totals.intereses),
+                        IncomeGreen,
+                        Modifier.fillMaxWidth(),
+                    )
+                    StatTile(
+                        "Ganancias por ventas",
+                        fmtMoney(totals.ganancias),
+                        if (totals.ganancias >= 0) IncomeGreen else ExpenseRed,
+                        Modifier.fillMaxWidth(),
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    StatTile(
+                        "Total ventas",
+                        fmtMoney(totals.ventas),
+                        MaterialTheme.colorScheme.onSurface,
+                        Modifier.fillMaxWidth(),
+                    )
+                    StatTile(
+                        "Impuestos dividendos",
+                        fmtMoney(totals.impuestosDividendos),
+                        MaterialTheme.colorScheme.onSurface,
+                        Modifier.fillMaxWidth(),
+                    )
+                    StatTile(
+                        "Impuestos intereses",
+                        fmtMoney(totals.impuestosIntereses),
+                        MaterialTheme.colorScheme.onSurface,
+                        Modifier.fillMaxWidth(),
+                    )
+                    StatTile(
+                        "Comisiones C/V",
+                        fmtMoney(totals.comisionesCV),
+                        MaterialTheme.colorScheme.onSurface,
+                        Modifier.fillMaxWidth(),
+                    )
+                }
             }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile(
-                    "Ganancias ventas",
-                    fmtMoney(totals.ganancias),
-                    if (totals.ganancias >= 0) IncomeGreen else ExpenseRed,
-                    Modifier.weight(1f),
-                )
-                StatTile("Total dividendos", fmtMoney(totals.dividendos), IncomeGreen, Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("Total intereses", fmtMoney(totals.intereses), IncomeGreen, Modifier.weight(1f))
-                StatTile(
-                    "Total ganado",
-                    fmtMoney(totals.totalGanado),
-                    if (totals.totalGanado >= 0) IncomeGreen else ExpenseRed,
-                    Modifier.weight(1f),
-                )
+            Spacer(Modifier.height(10.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 14.dp)) {
+                    Text(
+                        text = "TOTAL GANADO",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = fmtMoney(totals.totalGanado),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (totals.totalGanado >= 0) IncomeGreen else ExpenseRed,
+                    )
+                }
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Total ganado = ganancias en ventas + dividendos + intereses",
+                text = "Total ganado = ganancias en ventas + dividendos + intereses. Los impuestos son informativos.",
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

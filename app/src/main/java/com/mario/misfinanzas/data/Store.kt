@@ -71,6 +71,14 @@ object Repo {
         set(data.copy(accounts = data.accounts.filter { it.id != id }))
     }
 
+    fun setAccountArchived(id: Long, archived: Boolean) {
+        set(
+            data.copy(
+                accounts = data.accounts.map { if (it.id == id) it.copy(archived = archived) else it }
+            )
+        )
+    }
+
     // ----- Categorías -----
     fun upsertCategory(item: Category) {
         val saved = if (item.id == 0L) item.copy(id = newId()) else item
@@ -231,6 +239,8 @@ fun encodeData(d: AppData): String {
                 put("type", a.type)
                 put("initialBalance", a.initialBalance)
                 put("color", a.color)
+                put("section", a.section)
+                put("archived", a.archived)
             })
         }
     })
@@ -336,13 +346,16 @@ fun decodeData(text: String): AppData? = runCatching {
     val ja = root.optJSONArray("accounts") ?: JSONArray()
     for (i in 0 until ja.length()) {
         val o = ja.getJSONObject(i)
+        val accType = o.optString("type", "Efectivo")
         accounts.add(
             Account(
                 id = o.getLong("id"),
                 name = o.optString("name", "Cuenta"),
-                type = o.optString("type", "Efectivo"),
+                type = accType,
                 initialBalance = o.optDouble("initialBalance", 0.0),
                 color = o.optLong("color", 0xFF0F766E),
+                section = o.optString("section", "").ifBlank { sectionForType(accType) },
+                archived = o.optBoolean("archived", false),
             )
         )
     }

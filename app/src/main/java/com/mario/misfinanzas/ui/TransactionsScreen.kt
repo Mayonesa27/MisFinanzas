@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mario.misfinanzas.data.Account
 import com.mario.misfinanzas.data.Period
+import com.mario.misfinanzas.data.PeriodType
 import com.mario.misfinanzas.data.Repo
 import com.mario.misfinanzas.data.Txn
 import com.mario.misfinanzas.data.TxType
@@ -59,7 +60,8 @@ fun TransactionsScreen(
 ) {
     val data = Repo.data
     var query by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableStateOf(0) }
+    var typeFilter by rememberSaveable { mutableStateOf(0) }
+    var accountFilter by rememberSaveable { mutableStateOf(0L) }
 
     val periodTx = periodTransactions(data, period)
     val income = sumIncome(periodTx)
@@ -69,19 +71,22 @@ fun TransactionsScreen(
         val category = data.categories.find { it.id == t.categoryId }
         val account = data.accounts.find { it.id == t.accountId }
         val destination = data.accounts.find { it.id == t.toAccountId }
-        val typeOk = when (filter) {
+        val typeOk = when (typeFilter) {
             0 -> true
             1 -> t.type == TxType.EXPENSE
             2 -> t.type == TxType.INCOME
             else -> t.type == TxType.TRANSFER
         }
+        val accountOk = accountFilter == 0L ||
+            t.accountId == accountFilter ||
+            t.toAccountId == accountFilter
         val q = query.trim().lowercase()
         val textOk = q.isEmpty() ||
             t.note.lowercase().contains(q) ||
             category?.name?.lowercase()?.contains(q) == true ||
             account?.name?.lowercase()?.contains(q) == true ||
             destination?.name?.lowercase()?.contains(q) == true
-        typeOk && textOk
+        typeOk && accountOk && textOk
     }
 
     val groups = filtered
@@ -91,8 +96,6 @@ fun TransactionsScreen(
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
             DetailHeader(title = "Movimientos")
-            PeriodSelector(period = period, onChange = onPeriodChange)
-            Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -103,11 +106,41 @@ fun TransactionsScreen(
                 shape = RoundedCornerShape(14.dp),
             )
             Spacer(Modifier.height(8.dp))
-            PillSelector(
-                options = listOf("Todos", "Gastos", "Ingresos", "Transferencias"),
-                selectedIndex = filter,
-                onSelect = { filter = it },
-            )
+            val periodLabels = PeriodType.entries.map { it.label }
+            val typeLabels = listOf("Todos", "Gastos", "Ingresos", "Transferencias")
+            val accountOptions = listOf(0L to "Todas") + data.accounts.map { it.id to it.name }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                DropdownField(
+                    label = "Periodo",
+                    items = periodLabels,
+                    selected = period.type.label,
+                    itemLabel = { it },
+                    onSelect = { label ->
+                        val type = PeriodType.entries.first { it.label == label }
+                        onPeriodChange(Period(type, period.anchor))
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                DropdownField(
+                    label = "Movimiento",
+                    items = typeLabels.indices.toList(),
+                    selected = typeFilter,
+                    itemLabel = { typeLabels[it] },
+                    onSelect = { typeFilter = it },
+                    modifier = Modifier.weight(1f),
+                )
+                DropdownField(
+                    label = "Cuenta",
+                    items = accountOptions,
+                    selected = accountOptions.find { it.first == accountFilter },
+                    itemLabel = { it.second },
+                    onSelect = { accountFilter = it.first },
+                    modifier = Modifier.weight(1f),
+                )
+            }
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Ingresos ${fmtMoney(income)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = IncomeGreen)
