@@ -184,11 +184,17 @@ fun TransactionsScreen(
                 )
             }
             }
-            PeriodNavigator(period = period, onChange = onPeriodChange, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Ingresos ${fmtMoney(income)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = IncomeGreen)
-                Text("Gastos ${fmtMoney(expense)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ExpenseRed)
+            Spacer(Modifier.height(10.dp))
+            SurfaceCard(padding = 12.dp) {
+                PeriodNavigator(period = period, onChange = onPeriodChange, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    StatTile("Ingresos", fmtMoney(income), IncomeGreen, Modifier.weight(1f))
+                    StatTile("Gastos", fmtMoney(expense), ExpenseRed, Modifier.weight(1f))
+                }
             }
             Spacer(Modifier.height(4.dp))
         }
