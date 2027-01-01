@@ -127,6 +127,14 @@ object Repo {
         set(data.copy(transactions = data.transactions.filter { it.id != id }))
     }
 
+    fun setTxnHidden(id: Long, hidden: Boolean) {
+        set(
+            data.copy(
+                transactions = data.transactions.map { if (it.id == id) it.copy(hidden = hidden) else it }
+            )
+        )
+    }
+
     // ----- Cartera -----
     fun upsertAsset(item: Asset) {
         val saved = if (item.id == 0L) item.copy(id = newId()) else item
@@ -268,6 +276,7 @@ fun encodeData(d: AppData): String {
                 put("date", t.date.toString())
                 put("note", t.note)
                 if (t.excludeFromTotals) put("excludeFromTotals", true)
+                if (t.hidden) put("hidden", true)
             })
         }
     })
@@ -395,6 +404,7 @@ fun decodeData(text: String): AppData? = runCatching {
                 date = LocalDate.parse(o.optString("date", LocalDate.now().toString())),
                 note = o.optString("note", ""),
                 excludeFromTotals = o.optBoolean("excludeFromTotals", false),
+                hidden = o.optBoolean("hidden", false),
             )
         )
     }

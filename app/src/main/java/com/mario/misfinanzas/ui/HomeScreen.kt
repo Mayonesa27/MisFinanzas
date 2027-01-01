@@ -76,6 +76,7 @@ fun HomeScreen(
     val hasBudgets = totalBudget != null || categoryBudgets.isNotEmpty()
 
     val recent = periodTx
+        .filter { !it.hidden }
         .sortedWith(compareByDescending<Txn> { it.date }.thenByDescending { it.id })
         .take(5)
 

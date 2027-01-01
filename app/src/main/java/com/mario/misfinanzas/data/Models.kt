@@ -48,6 +48,7 @@ data class Txn(
     val date: LocalDate,
     val note: String = "",
     val excludeFromTotals: Boolean = false,
+    val hidden: Boolean = false,
 )
 
 data class Budget(

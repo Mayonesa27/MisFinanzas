@@ -2,8 +2,10 @@ package com.mario.misfinanzas.ui
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -458,8 +460,15 @@ fun IncomeExpenseBars(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun TxnRow(data: AppData, txn: Txn, onClick: (Txn) -> Unit, modifier: Modifier = Modifier) {
+fun TxnRow(
+    data: AppData,
+    txn: Txn,
+    onClick: (Txn) -> Unit,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+) {
     val category = data.categories.find { it.id == txn.categoryId }
     val account = data.accounts.find { it.id == txn.accountId }
     val destination = data.accounts.find { it.id == txn.toAccountId }
@@ -490,7 +499,7 @@ fun TxnRow(data: AppData, txn: Txn, onClick: (Txn) -> Unit, modifier: Modifier =
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .clickable { onClick(txn) }
+            .combinedClickable(onClick = { onClick(txn) }, onLongClick = onLongClick)
             .padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

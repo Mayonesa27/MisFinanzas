@@ -17,9 +17,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -62,6 +65,8 @@ fun TransactionsScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var typeFilter by rememberSaveable { mutableStateOf(0) }
     var accountFilter by rememberSaveable { mutableStateOf(0L) }
+    var showHidden by rememberSaveable { mutableStateOf(false) }
+    var hidingTxn by remember { mutableStateOf<Txn?>(null) }
 
     val periodTx = periodTransactions(data, period)
     val income = sumIncome(periodTx)
@@ -86,7 +91,7 @@ fun TransactionsScreen(
             category?.name?.lowercase()?.contains(q) == true ||
             account?.name?.lowercase()?.contains(q) == true ||
             destination?.name?.lowercase()?.contains(q) == true
-        typeOk && accountOk && textOk
+        typeOk && accountOk && textOk && (showHidden || !t.hidden)
     }
 
     val groups = filtered
@@ -95,7 +100,17 @@ fun TransactionsScreen(
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
-            DetailHeader(title = "Movimientos")
+            DetailHeader(
+                title = "Movimientos",
+                actions = {
+                    IconButton(onClick = { showHidden = !showHidden }) {
+                        Icon(
+                            imageVector = if (showHidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            contentDescription = if (showHidden) "Ocultar movimientos ocultos" else "Mostrar movimientos ocultos",
+                        )
+                    }
+                },
+            )
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -190,11 +205,20 @@ fun TransactionsScreen(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                     items(list, key = { it.id }) { txn ->
-                        TxnRow(data = data, txn = txn, onClick = onEditTx)
+                        TxnRow(
+                            data = data,
+                            txn = txn,
+                            onClick = onEditTx,
+                            onLongClick = { hidingTxn = txn },
+                        )
                     }
                 }
             }
         }
+    }
+
+    hidingTxn?.let { txn ->
+        HideTxnDialog(txn = txn, onDismiss = { hidingTxn = null })
     }
 }
 
@@ -359,6 +383,40 @@ fun TransactionDialog(existing: Txn?, onDismiss: () -> Unit) {
                 }
                 TextButton(onClick = onDismiss) { Text("Cancelar") }
             }
+        },
+    )
+}
+
+@Composable
+private fun HideTxnDialog(txn: Txn, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = if (txn.hidden) "Mostrar movimiento" else "Ocultar movimiento",
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+            )
+        },
+        text = {
+            Text(
+                text = if (txn.hidden) {
+                    "El movimiento volverá a verse en la lista de Movimientos."
+                } else {
+                    "El movimiento dejará de verse en la lista de Movimientos. No se borra y sigue contando en los totales."
+                }
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                Repo.setTxnHidden(txn.id, !txn.hidden)
+                onDismiss()
+            }) {
+                Text(if (txn.hidden) "Mostrar" else "Ocultar", fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
         },
     )
 }
