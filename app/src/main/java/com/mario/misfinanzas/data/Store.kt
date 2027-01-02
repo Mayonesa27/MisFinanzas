@@ -35,7 +35,7 @@ object Repo {
         if (::file.isInitialized) {
             val text = encodeData(data)
             runCatching { file.writeText(text, Charsets.UTF_8) }
-            ExternalBackup.sync(appContext, text)
+            ExternalBackup.syncNow(appContext)
         }
     }
 

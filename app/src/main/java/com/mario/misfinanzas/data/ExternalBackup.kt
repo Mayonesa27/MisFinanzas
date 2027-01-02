@@ -4,10 +4,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
+import org.json.JSONObject
 
-// Guarda una copia de los datos en una carpeta elegida por el usuario, fuera
-// de la app (por ejemplo Documentos). Esa copia sigue ahí si se borra la app:
-// al instalarla de nuevo se elige la misma carpeta y los datos vuelven.
+// Guarda una copia de los datos y de los ajustes en una carpeta elegida por el
+// usuario, fuera de la app (por ejemplo Documentos). Esa copia sigue ahí si se
+// borra la app: al instalarla de nuevo se elige la misma carpeta y los datos y
+// los ajustes vuelven (PIN, huella, tema, color y ajustes de copia).
 object ExternalBackup {
     private const val PREFS = "misfinanzas_external"
     private const val KEY_URI = "tree_uri"
@@ -94,6 +96,14 @@ object ExternalBackup {
         }.getOrDefault(false)
     }
 
+    /** Guarda los datos actuales junto con los ajustes en la carpeta elegida. */
+    fun syncNow(context: Context): Boolean {
+        if (!isEnabled(context)) return false
+        val root = runCatching { JSONObject(Repo.exportJson()) }.getOrNull() ?: return false
+        if (AppSettings.isReady) root.put("settings", SettingsBackup.export(context))
+        return sync(context, root.toString(2))
+    }
+
     /** Conecta una carpeta. Si los datos estan vacios y ya hay copia, la importa. */
     fun setFolder(context: Context, tree: Uri): LinkResult = runCatching {
         context.contentResolver.takePersistableUriPermission(tree, flags())
@@ -111,11 +121,17 @@ object ExternalBackup {
                 context.contentResolver.openInputStream(existing)
                     ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
             }.getOrNull()
-            text != null && Repo.importJson(text)
+            if (text != null && Repo.importJson(text)) {
+                val root = runCatching { JSONObject(text) }.getOrNull()
+                root?.optJSONObject("settings")?.let { SettingsBackup.apply(context, it) }
+                true
+            } else {
+                false
+            }
         } else {
             false
         }
-        if (!restored) sync(context, Repo.exportJson())
+        syncNow(context)
         if (restored) LinkResult.RESTORED else LinkResult.LINKED
     }.getOrDefault(LinkResult.FAILED)
 

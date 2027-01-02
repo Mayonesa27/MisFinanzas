@@ -9,6 +9,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,20 +24,27 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -52,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +89,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
     var showBackups by remember { mutableStateOf(false) }
     var pendingRestore by remember { mutableStateOf<File?>(null) }
     var externalName by remember { mutableStateOf(ExternalBackup.folderName(context)) }
+    var openSection by rememberSaveable { mutableStateOf<String?>(null) }
 
     var categoryDialog by remember { mutableStateOf(false) }
     var editingCategory by remember { mutableStateOf<Category?>(null) }
@@ -202,19 +212,79 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
         DetailHeader(title = "Ajustes", onBack = onBack)
 
         // Apariencia
-        SurfaceCard {
-            Text("Apariencia", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.size(8.dp))
+        SettingsSection(
+            title = "Apariencia",
+            subtitle = "Tema: ${AppSettings.themeMode.label} · Color: ${AppSettings.appAccent.label}",
+            icon = Icons.Default.Palette,
+            expanded = openSection == "apariencia",
+            onToggle = { openSection = if (openSection == "apariencia") null else "apariencia" },
+        ) {
+            Text(
+                text = "Tema",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
             PillSelector(
                 options = ThemeMode.entries.map { it.label },
                 selectedIndex = ThemeMode.entries.indexOf(AppSettings.themeMode),
                 onSelect = { AppSettings.setTheme(ThemeMode.entries[it]) },
             )
+            Text(
+                text = "Color de la app",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                AppAccent.entries.forEach { accent ->
+                    val selected = AppSettings.appAccent == accent
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.clickable { AppSettings.setAccent(accent) },
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(Color(accent.lightPrimary)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) {
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = "Color seleccionado",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.size(4.dp))
+                        Text(
+                            text = accent.label,
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
         }
 
         // Seguridad
-        SurfaceCard {
-            Text("Seguridad", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        SettingsSection(
+            title = "Seguridad",
+            subtitle = when {
+                !AppSettings.hasPin -> "Sin bloqueo: activa un PIN"
+                AppSettings.biometric -> "PIN y huella activados"
+                else -> "Bloqueo con PIN activado"
+            },
+            icon = Icons.Default.Security,
+            expanded = openSection == "seguridad",
+            onToggle = { openSection = if (openSection == "seguridad") null else "seguridad" },
+        ) {
             Text(
                 text = if (AppSettings.hasPin) {
                     "La app pide tu PIN al abrirla o al volver a ella."
@@ -272,9 +342,15 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
         }
 
         // Categorías
-        SurfaceCard {
+        SettingsSection(
+            title = "Categorías",
+            subtitle = "${data.categories.count { !it.hidden }} categorías · añadir o editar",
+            icon = Icons.Default.Category,
+            expanded = openSection == "categorias",
+            onToggle = { openSection = if (openSection == "categorias") null else "categorias" },
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Categorías", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Spacer(Modifier.weight(1f))
                 TextButton(onClick = { editingCategory = null; categoryDialog = true }) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.size(4.dp))
@@ -326,9 +402,15 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
         }
 
         // Presupuestos
-        SurfaceCard {
+        SettingsSection(
+            title = "Presupuestos",
+            subtitle = "${data.budgets.size} presupuestos mensuales · añadir o editar",
+            icon = Icons.Default.Savings,
+            expanded = openSection == "presupuestos",
+            onToggle = { openSection = if (openSection == "presupuestos") null else "presupuestos" },
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Presupuestos mensuales", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Spacer(Modifier.weight(1f))
                 TextButton(onClick = { editingBudget = null; budgetDialog = true }) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.size(4.dp))
@@ -386,8 +468,13 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
         }
 
         // Movimientos fijos
-        SurfaceCard {
-            Text("Movimientos fijos", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        SettingsSection(
+            title = "Movimientos fijos",
+            subtitle = "Gastos e ingresos que se repiten",
+            icon = Icons.Default.Repeat,
+            expanded = openSection == "movimientos",
+            onToggle = { openSection = if (openSection == "movimientos") null else "movimientos" },
+        ) {
             Text(
                 text = "Gastos e ingresos que se repiten cada día, semana, mes o año.",
                 fontSize = 11.sp,
@@ -403,8 +490,17 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
         }
 
         // Copia de seguridad
-        SurfaceCard {
-            Text("Copia de seguridad", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        SettingsSection(
+            title = "Copias de seguridad",
+            subtitle = if (externalName != null) {
+                "Guardar fuera de la app: $externalName"
+            } else {
+                "Copia automática, copias guardadas y restaurar"
+            },
+            icon = Icons.Default.Save,
+            expanded = openSection == "copias",
+            onToggle = { openSection = if (openSection == "copias") null else "copias" },
+        ) {
             Text(
                 text = "Todo se guarda en este teléfono. Configura la copia automática o haz una copia cuando quieras.",
                 fontSize = 11.sp,
@@ -522,6 +618,23 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             BackupRow(
+                icon = Icons.Default.Restore,
+                title = "Borrar todos los datos",
+                subtitle = "Deja la app como el primer día",
+                danger = true,
+                onClick = { confirmReset = true },
+            )
+        }
+
+        // Importación / Exportación
+        SettingsSection(
+            title = "Importación / Exportación",
+            subtitle = "Copia JSON y movimientos CSV",
+            icon = Icons.Default.ImportExport,
+            expanded = openSection == "importexport",
+            onToggle = { openSection = if (openSection == "importexport") null else "importexport" },
+        ) {
+            BackupRow(
                 icon = Icons.Default.FileDownload,
                 title = "Exportar copia (.json)",
                 subtitle = "Incluye gastos, cuentas, presupuestos y cartera",
@@ -541,19 +654,16 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
                 subtitle = "Para abrir en Excel",
                 onClick = { AppLock.hold = true; exportCsvLauncher.launch("movimientos_${LocalDate.now()}.csv") },
             )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            BackupRow(
-                icon = Icons.Default.Restore,
-                title = "Borrar todos los datos",
-                subtitle = "Deja la app como el primer día",
-                danger = true,
-                onClick = { confirmReset = true },
-            )
         }
 
         // Actualizaciones
-        SurfaceCard {
-            Text("Actualizaciones", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        SettingsSection(
+            title = "Actualizaciones",
+            subtitle = "Versión 1.8.8 · buscar actualizaciones",
+            icon = Icons.Default.SystemUpdate,
+            expanded = openSection == "actualizaciones",
+            onToggle = { openSection = if (openSection == "actualizaciones") null else "actualizaciones" },
+        ) {
             Text(
                 text = "Comprueba si hay una versión nueva en GitHub.",
                 fontSize = 11.sp,
@@ -661,7 +771,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
             Text("Acerca de", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(4.dp))
             Text(
-                text = "Mis Finanzas 1.8.7 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
+                text = "Mis Finanzas 1.8.8 · Funciona sin conexión y sin cuentas. Ningún dato sale del teléfono.",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -763,6 +873,64 @@ fun SettingsScreen(onBack: () -> Unit, onOpenRecurring: () -> Unit = {}) {
             },
             onDismiss = { pendingRestore = null },
         )
+    }
+}
+
+@Composable
+private fun SettingsSection(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    SurfaceCard(padding = 0.dp) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onToggle() }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = if (expanded) "Cerrar" else "Abrir",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        if (expanded) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                content = content,
+            )
+        }
     }
 }
 

@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import com.mario.misfinanzas.data.AppAccent
 
 val IncomeGreen = Color(0xFF16A34A)
 val ExpenseRed = Color(0xFFDC2626)
@@ -99,7 +100,11 @@ private fun setLightSystemBars(window: Window, light: Boolean) {
 }
 
 @Composable
-fun MisFinanzasTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
+fun MisFinanzasTheme(
+    darkTheme: Boolean,
+    accent: AppAccent = AppAccent.TEAL,
+    content: @Composable () -> Unit,
+) {
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -107,8 +112,15 @@ fun MisFinanzasTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
             setLightSystemBars(window, !darkTheme)
         }
     }
+    val base = if (darkTheme) DarkColors else LightColors
+    val colors = base.copy(
+        primary = Color(if (darkTheme) accent.darkPrimary else accent.lightPrimary),
+        onPrimary = Color(if (darkTheme) accent.darkOnPrimary else accent.lightOnPrimary),
+        primaryContainer = Color(if (darkTheme) accent.darkContainer else accent.lightContainer),
+        onPrimaryContainer = Color(if (darkTheme) accent.darkOnContainer else accent.lightOnContainer),
+    )
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = colors,
         content = content,
     )
 }

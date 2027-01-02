@@ -31,6 +31,8 @@ Diseñada para funcionar sin conexión y sin necesidad de crear una cuenta. Los 
 
 - Bloqueo mediante PIN y autenticación biométrica.
 - Temas claro, oscuro y automático según el sistema.
+- Cuatro colores de la aplicación: Verde, Azul, Violeta y Naranja.
+- Ajustes organizados en secciones plegables.
 - Almacenamiento local, sin necesidad de servicios externos para gestionar las finanzas.
 
 ### Copias de seguridad y datos
@@ -42,7 +44,7 @@ Diseñada para funcionar sin conexión y sin necesidad de crear una cuenta. Los 
 - Almacenamiento de copias en el directorio interno `copias` de la aplicación.
 - Sincronización de datos con una carpeta externa seleccionada por el usuario.
 
-El almacenamiento externo permite conservar los datos fuera del directorio privado de la aplicación. Tras una reinstalación, basta con seleccionar nuevamente la carpeta utilizada para recuperar la información.
+El almacenamiento externo permite conservar los datos fuera del directorio privado de la aplicación. También guarda los ajustes (PIN, huella, tema, color y ajustes de copia) y los restaura al recuperar la carpeta. Tras una reinstalación, basta con seleccionar nuevamente la carpeta utilizada para recuperar la información.
 
 ### Sistema de actualizaciones
 
@@ -56,8 +58,8 @@ El almacenamiento externo permite conservar los datos fuera del directorio priva
 | Propiedad | Valor |
 |---|---|
 | Aplicación | Mis Finanzas |
-| Versión | 1.8.7 |
-| Version Code | 31 |
+| Versión | 1.8.8 |
+| Version Code | 32 |
 | Plataforma | Android |
 | Min SDK | 26 (Android 8.0) |
 | Compile SDK | 36 |
@@ -127,7 +129,7 @@ Versiones/
 ├── v1.1.0/
 ├── v1.2.0/
 ├── ...
-└── v1.8.7/
+└── v1.8.8/
 ```
 
 ## Historial de versiones
@@ -136,6 +138,7 @@ Versiones/
 
 | Versión | Cambios |
 |---|---|
+| **1.8.8** | La copia externa guarda y restaura también los ajustes (PIN, huella, tema, color y ajustes de copia). Ajustes en secciones plegables, con tema y cuatro colores de aplicación. |
 | **1.8.7** | Almacenamiento externo de datos para recuperarlos tras reinstalar la aplicación. Correcciones internas y mejoras de rendimiento. |
 | **1.8.6** | Detalle de cuenta con selector de periodo y resumen de ingresos, gastos y balance. Modificar Saldo pasa a contabilizarse en los totales de las cuentas de Inversiones. |
 | **1.8.5** | Mejoras de desplazamiento al abrir el teclado en Nuevo movimiento y corrección del autocompletado de notas. |

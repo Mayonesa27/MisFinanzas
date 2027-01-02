@@ -270,7 +270,8 @@ fun AppRoot() {
             title = { Text("¿Recuperar tus datos?") },
             text = {
                 Text(
-                    "Si guardaste tus datos fuera de la app, elige la carpeta donde estaban y vuelven a aparecer. " +
+                    "Si guardaste tus datos fuera de la app, elige la carpeta donde estaban y vuelven a aparecer, " +
+                    "con tus ajustes (PIN, huella, tema, color y copias). " +
                     "Si es la primera vez, empieza de cero y activa «Guardar fuera de la app» en Ajustes."
                 )
             },

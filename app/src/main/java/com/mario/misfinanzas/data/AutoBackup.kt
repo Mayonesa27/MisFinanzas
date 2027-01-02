@@ -30,6 +30,10 @@ object AutoBackup {
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    private fun syncExternal(context: Context) {
+        if (AppSettings.isReady) ExternalBackup.syncNow(context)
+    }
+
     fun dir(context: Context): File =
         File(context.getExternalFilesDir(null) ?: context.filesDir, "copias")
 
@@ -38,6 +42,7 @@ object AutoBackup {
 
     fun setEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+        syncExternal(context)
     }
 
     fun intervalDays(context: Context): Int =
@@ -45,6 +50,7 @@ object AutoBackup {
 
     fun setIntervalDays(context: Context, days: Int) {
         prefs(context).edit().putInt(KEY_INTERVAL, days.coerceAtLeast(1)).apply()
+        syncExternal(context)
     }
 
     fun keepCount(context: Context): Int =
@@ -52,6 +58,12 @@ object AutoBackup {
 
     fun setKeepCount(context: Context, count: Int) {
         prefs(context).edit().putInt(KEY_KEEP, count.coerceAtLeast(1)).apply()
+        syncExternal(context)
+    }
+
+    fun lastBackupMillis(context: Context): Long? {
+        val ms = prefs(context).getLong(KEY_LAST, 0L)
+        return if (ms > 0L) ms else null
     }
 
     fun lastBackupDate(context: Context): LocalDate? {
@@ -97,5 +109,15 @@ object AutoBackup {
     fun restore(context: Context, file: File): Boolean {
         val text = runCatching { file.readText(Charsets.UTF_8) }.getOrNull() ?: return false
         return Repo.importJson(text)
+    }
+
+    /** Restaura los ajustes de copia de una copia de seguridad. */
+    fun applyBackup(context: Context, enabled: Boolean, intervalDays: Int, keep: Int, lastMs: Long) {
+        prefs(context).edit()
+            .putBoolean(KEY_ENABLED, enabled)
+            .putInt(KEY_INTERVAL, intervalDays.coerceIn(1, 365))
+            .putInt(KEY_KEEP, keep.coerceIn(1, 100))
+            .putLong(KEY_LAST, if (lastMs > 0L) lastMs else 0L)
+            .apply()
     }
 }
